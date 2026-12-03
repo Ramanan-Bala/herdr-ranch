@@ -5,7 +5,7 @@
 // branch picker (props().branches), each as a separate copy.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list } from "gpui-base";
-import { spaces, panes, focused, exec, watchFolder, theme, settings, home, run, props, openOverlay, closeOverlay, shared, setShared, layout } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, theme, settings, home, run, props, openOverlay, closeOverlay, shared, setShared, layout, window } from "herdr";
 import {
   headerLabel, requestGate, STATUS_ARGS, parseStatusV2, parseBranches, STASH_FORMAT,
   parseStashList, commitPlan, branchNameError, fileActions, actionArgs,
@@ -13,9 +13,9 @@ import {
 import { parseNumstatZ } from "./lib/git.js";
 import { openMenu, renderMenu, runAction, menuKey, normalizeItems } from "./lib/popup-menu.js";
 import { EdgeGrip } from "./lib/edge-grip.js";
-import { VIEWER_KEY, stableLocation, viewerRequest } from "./lib/file-viewer.js";
+import { VIEWER_KEY, stableLocation, viewerRequest, withDragPath } from "./lib/file-viewer.js";
 import { diffRows, diffWidth, hunkLines } from "./lib/diff.js";
-import { blockShown, PanelVisibility } from "./lib/panels.js";
+import { blockShown, PanelVisibility, windowShown } from "./lib/panels.js";
 import { loadHistory, renderHistory, restoreHistory } from "./history.js";
 import { renderStashes, pickStash } from "./stashes.js";
 
@@ -93,7 +93,7 @@ export default class Changes extends View {
 
     // Closed (or another panel on top): no git reads; the first render after
     // it is shown again catches up at once (lib/panels.js).
-    this.vis = new PanelVisibility(() => blockShown(layout(), { id: "changes", mod: "ranch-changes" }));
+    this.vis = new PanelVisibility(() => windowShown(window()) && blockShown(layout(), { id: "changes", mod: "ranch-changes" }));
     this.refreshIfShown(cx);
     // Every 10 s; every 60 s while a local folder watch is working (it
     // refreshes on change, so the timer is only a safety net).
@@ -717,7 +717,9 @@ export default class Changes extends View {
     const { group, entry } = row, id = `${group}:${entry.path}`, actions = fileActions(group);
     const parts = entry.path.split("/"), name = parts.pop();
     const show = this.hovered === id || this.selected === id;
-    return h_flex().id(`change-${id}`).h(28).flex_none().px(8).gap(8).items_center().rounded(7).cursor_pointer()
+    // Drag a changed file onto a terminal to type its path (not a deleted one).
+    const dragAbs = this.root && !String(entry.status).includes("D") ? `${this.root}/${entry.path}` : null;
+    return withDragPath(h_flex().id(`change-${id}`), dragAbs, this.on).h(28).flex_none().px(8).gap(8).items_center().rounded(7).cursor_pointer()
       .when(this.selected === id, (e) => e.bg(t.selected))
       .hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => this.pickChange(group, entry.path, cx))

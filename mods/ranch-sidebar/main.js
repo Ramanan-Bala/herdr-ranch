@@ -16,6 +16,7 @@ import {
   reopenIndex, stableFolderOrder, moveKey, normalizeFolderNames,
 } from "./model.js";
 import { isViewerTab } from "./lib/file-viewer.js";
+import { windowShown } from "./lib/panels.js";
 import { parseWorktrees } from "./lib/newspace.js";
 import { STATUS_LABEL, formatDuration, truncateMiddle, effectiveStatus, mostUrgent, closeNeedsConfirm, closeConfirmProps } from "./lib/format.js";
 import {
@@ -479,6 +480,9 @@ export default class RanchSidebar extends View {
   }
 
   sweep(cx) {
+    // Re-reads wait while the window is hidden (lib/panels.js); cleanup still
+    // runs, and the first sweep after it shows again catches up.
+    const live = windowShown(window());
     const now = Date.now();
     const s = resolveSettings(shared(SETTINGS_KEY));
     const remoteMs = Math.max(5_000, s.refresh.remoteGitSec * 1000);
@@ -501,7 +505,7 @@ export default class RanchSidebar extends View {
       const top = key.slice(i + 1);
       // Watched locally: changes refresh it at once; the sweep is a safety net.
       const every = machine ? remoteMs : this.repoWatch.healthy(top) ? WATCHED_REREAD_MS : 30_000;
-      if (now - entry.at > every) this.refreshRepo(machine, top, cx);
+      if (live && now - entry.at > every) this.refreshRepo(machine, top, cx);
     }
     for (const folder of this.wtWatch.wanted()) {
       if (!this.wantedScans.has(keptKey(null, folder))) this.wtWatch.remove(folder);
@@ -516,7 +520,7 @@ export default class RanchSidebar extends View {
       const folder = key.slice(i + 1);
       // A healthy .git watch rescans on `git worktree` changes at once.
       const every = machine ? remoteMs : this.wtWatch.healthy(folder) ? WATCHED_REREAD_MS : 30_000;
-      if (now - entry.at > every) this.refreshScan(machine, folder, cx);
+      if (live && now - entry.at > every) this.refreshScan(machine, folder, cx);
     }
     for (const key of [...this.pendingScans.keys()]) {
       if (!this.wantedScans.has(key)) this.pendingScans.delete(key);

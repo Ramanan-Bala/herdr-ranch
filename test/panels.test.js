@@ -65,3 +65,20 @@ test("PanelVisibility: a probe that throws counts as shown", () => {
   const v = new PanelVisibility(() => { throw new Error("no layout"); });
   assert.equal(v.check(), true);
 });
+
+test("windowShown: only an explicit visible:false hides the window", async () => {
+  const { windowShown } = await import("../lib/panels.js");
+  assert.equal(windowShown({ visible: false }), false);
+  assert.equal(windowShown({ visible: true }), true);
+  assert.equal(windowShown({ platform: "linux" }), true, "older Herdr without the field");
+  assert.equal(windowShown(null), true, "herdr-app check has no window");
+  assert.equal(windowShown(undefined), true);
+});
+
+test("readLayoutOptions: missing or throwing layoutOptions reads as no options", async () => {
+  const { readLayoutOptions } = await import("../lib/panels.js");
+  assert.deepEqual(readLayoutOptions(undefined), {});
+  assert.deepEqual(readLayoutOptions(() => { throw new Error("no layout"); }), {});
+  assert.deepEqual(readLayoutOptions(() => null), {});
+  assert.deepEqual(readLayoutOptions(() => ({ status_bar: false })), { status_bar: false });
+});

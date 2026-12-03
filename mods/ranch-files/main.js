@@ -14,8 +14,8 @@ import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, setting
 import { EdgeGrip } from "./lib/edge-grip.js";
 import { openMenu, renderMenu, runAction, menuKey, nextIndex } from "./lib/popup-menu.js";
 import { fileIcon, folderIcon, iconPath, languageFor } from "./lib/file-icons.js";
-import { VIEWER_KEY, viewerRequest, stableLocation, isViewerTab } from "./lib/file-viewer.js";
-import { blockShown, PanelVisibility } from "./lib/panels.js";
+import { VIEWER_KEY, viewerRequest, stableLocation, isViewerTab, withDragPath } from "./lib/file-viewer.js";
+import { blockShown, PanelVisibility, windowShown } from "./lib/panels.js";
 import { diffRows, diffWidth, diffStats, hunkLines, addedLines, diffArgs } from "./lib/diff.js";
 import { treeMarks, viewerBreadcrumbs, parentPath, previewText, lineCount } from "./view-model.js";
 
@@ -90,7 +90,7 @@ export default class Files extends View {
     this.reqNonce = shared(REQUEST_KEY)?.nonce ?? null;
     // Closed (or another panel on top): no listing or git reads; the first
     // render after it is shown again catches up at once (lib/panels.js).
-    this.vis = new PanelVisibility(() => blockShown(layout(), { id: "files", mod: "ranch-files" }));
+    this.vis = new PanelVisibility(() => windowShown(window()) && blockShown(layout(), { id: "files", mod: "ranch-files" }));
     this.refreshIfShown(cx);
     // Every 10 s; every 60 s while a local folder watch is working (it
     // refreshes on change, so the timer is only a safety net).
@@ -447,7 +447,8 @@ export default class Files extends View {
       const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.treeMarks.files.get(path);
       const icon = entry.dir ? folderIcon(entry.name, open) : fileIcon(entry.name);
       const folderMark = entry.dir ? this.treeMarks.folders.get(path) : null;
-      out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer()
+      // Drag a row onto a terminal to type its path there.
+      out.push(withDragPath(h_flex().id(`file-${path}`), this.root ? `${this.root}/${path}` : null, this.on).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer()
         .when(!entry.dir && viewing === path, el => el.bg(t.selected)).hover(s => s.bg(t.hover))
         .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.openFile(path, cx))
         .on_mouse_down("right", (_e, cx) => this.openRowMenu(entry, path, cx))

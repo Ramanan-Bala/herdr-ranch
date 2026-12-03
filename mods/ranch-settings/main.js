@@ -8,7 +8,7 @@ import { homeCache } from "./lib/home.js";
 import { pushBridge, bridgeMissing } from "./lib/remote-bridge.js";
 import { EdgeGrip } from "./lib/edge-grip.js";
 import { KNOWN_KEY, KNOWN_ON_SETTINGS_MS, refreshKnownAgents } from "./lib/known-agents.js";
-import { blockShown, PanelVisibility } from "./lib/panels.js";
+import { blockShown, PanelVisibility, windowShown } from "./lib/panels.js";
 
 // Ranch settings panel: one flat list. Every row sits on the same grid
 // (label left, control right, 28px tall); sections are split by a hairline,
@@ -58,7 +58,7 @@ export default class RanchSettings extends View {
     // One check of everything at start, so the panel opens filled in. After
     // that the recurring checks (each starts processes) run only while the
     // panel is shown, and catch up when it is opened (lib/panels.js).
-    this.vis = new PanelVisibility(() => blockShown(layout(), { id: "settings", mod: "ranch-settings" }));
+    this.vis = new PanelVisibility(() => windowShown(appWindow()) && blockShown(layout(), { id: "settings", mod: "ranch-settings" }));
     this.tasksAt = new Map(); // machine key -> last loadTasks start
     this.healthAt = 0;
     this.loadTasks(cx);
@@ -533,6 +533,18 @@ export default class RanchSettings extends View {
     ]);
   }
 
+  // The OS window (Herdr 0.1.16+: setWindowTitle, setBadge) and Ctrl/Cmd-clicked
+  // file paths in terminals (Herdr 0.1.17+ link handlers, mods/ranch-files/link.js).
+  sectionWindow(t, s) {
+    return this.section("window", "Window and links", [
+      this.toggle("window-title", "Window title follows the tab", s.window.title, "window.title"),
+      this.toggle("window-badge", "Dock badge for blocked agents", s.window.badge, "window.badge"),
+      this.row("links-open", "Ctrl-click files open in Ranch",
+        this.seg("links-open", s.links.open, [["off", "Never"], ["remote", "Remote"], ["all", "Always"]], "links.open"),
+        { hint: "Remote: only terminals on other machines, which Herdr can't open" }),
+    ]);
+  }
+
   // Task reporting, Ranch updates and tool health, each one line; details only
   // when something needs the person.
   sectionSystem(t) {
@@ -634,6 +646,7 @@ export default class RanchSettings extends View {
         this.sectionCards(t, s),
         this.sectionSession(t, s),
         this.sectionNaming(t, s),
+        this.sectionWindow(t, s),
         this.sectionSystem(t),
       ]);
   }

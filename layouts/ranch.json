@@ -1,6 +1,152 @@
 {
   "id": "root",
   "type": "column",
+  "title": "Ranch",
+  "options": {
+    "pane_gaps": {
+      "kind": "choice",
+      "label": "Pane gaps",
+      "description": "Hairlines between split panes, or rounded cards with a gap.",
+      "default": "off",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Hairline"
+        },
+        {
+          "value": "6",
+          "label": "6"
+        },
+        {
+          "value": "10",
+          "label": "10"
+        }
+      ],
+      "set": {
+        "6": {
+          "main": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 6,
+                "radius": null,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [
+                    10,
+                    10,
+                    10,
+                    10
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            }
+          }
+        },
+        "10": {
+          "main": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 10,
+                "radius": null,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [
+                    10,
+                    10,
+                    10,
+                    10
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "fade": {
+      "kind": "choice",
+      "label": "Fade other panes",
+      "description": "Dim the panes you're not typing in, so the focused one stands out.",
+      "default": "off",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Off"
+        },
+        {
+          "value": "subtle",
+          "label": "Subtle"
+        },
+        {
+          "value": "strong",
+          "label": "Strong"
+        }
+      ],
+      "set": {
+        "subtle": {
+          "main": {
+            "content": {
+              "pane": {
+                "veil": 0.15
+              }
+            }
+          }
+        },
+        "strong": {
+          "main": {
+            "content": {
+              "pane": {
+                "veil": 0.35
+              }
+            }
+          }
+        }
+      }
+    },
+    "focus_outline": {
+      "kind": "switch",
+      "label": "Focus outline",
+      "description": "An accent line around the pane that has the keyboard, when a tab is split.",
+      "default": false,
+      "set": {
+        "on": {
+          "main": {
+            "content": {
+              "pane": {
+                "focus": {
+                  "width": 1,
+                  "color": "accent"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "status_bar": {
+      "kind": "switch",
+      "label": "Status bar",
+      "description": "Agent usage limits and the resource manager along the bottom.",
+      "default": true,
+      "set": {
+        "off": {
+          "status-row": {
+            "hidden": true
+          }
+        }
+      }
+    }
+  },
   "titlebar": "none",
   "traffic_lights": [
     12,
@@ -137,7 +283,9 @@
               ],
               "divider": {
                 "width": 1,
-                "color": "border"
+                "color": "border",
+                "hover": "accent",
+                "active": "accent"
               }
             }
           ]
@@ -184,5 +332,8 @@
     }
   ],
   "preview": "layouts/ranch.svg",
-  "ui_font": "Geist Mono"
+  "ui_font": "Geist Mono",
+  "link_handlers": [
+    "ranch-files"
+  ]
 }

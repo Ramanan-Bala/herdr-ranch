@@ -35,7 +35,16 @@ export const DEFAULTS = Object.freeze({
   usage: { show: true },
   refresh: { remoteGitSec: 15, prSec: 120 },
   naming: { enabled: true, exitMode: "keep", followAgent: true, model: false, maxLen: 32 },
+  // Ctrl/Cmd-clicked file paths in terminals: which ones open in Ranch's viewer
+  // tab ("off" | "remote" | "all"). "remote" only takes clicks Herdr has no
+  // opener for (terminals on another machine).
+  links: { open: "remote" },
+  // The OS window: title follows the current tab; the macOS Dock badge counts
+  // agents that need you.
+  window: { title: true, badge: true },
 });
+
+const LINK_OPEN = ["off", "remote", "all"];
 
 function isObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -56,6 +65,8 @@ function merge(base, over) {
 /** Settings with defaults filled in. `stored` is whatever shared(SETTINGS_KEY) returned. */
 export function resolveSettings(stored) {
   const out = merge(DEFAULTS, stored);
+  // An unknown link mode (a typo, a newer Ranch's value) falls back to the default.
+  if (!LINK_OPEN.includes(out.links.open)) out.links = { ...out.links, open: DEFAULTS.links.open };
   // Launch buttons: no duplicates, at most MAX_AGENTS (older settings may hold more).
   const agents = [...new Set(out.agents)].slice(0, MAX_AGENTS);
   return agents.length === out.agents.length ? out : { ...out, agents };

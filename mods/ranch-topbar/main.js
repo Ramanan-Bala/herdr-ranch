@@ -11,7 +11,10 @@ import {
 import { AUTONAMES_KEY, SETTINGS_KEY, resolveSettings } from "./lib/settings.js";
 import { KNOWN_KEY, KNOWN_EVERY_MS, KNOWN_ON_SETTINGS_MS, refreshKnownAgents } from "./lib/known-agents.js";
 import { ownership } from "./lib/naming.js";
-import { effectiveStatus, attentionQueue, closeNeedsConfirm, closeConfirmProps } from "./lib/format.js";
+import { effectiveStatus, attentionQueue, closeNeedsConfirm, closeConfirmProps, windowTitle, badgeText } from "./lib/format.js";
+// Newer Herdr functions (setWindowTitle, setBadge: 0.1.16) are read off the
+// namespace so an older Herdr still loads the bar and simply goes without them.
+import * as herdrApi from "herdr";
 import { readPanels } from "./state.js";
 import { VIEWER_KEY, viewerTab, isViewerTab, openViewerCommands, baseName } from "./lib/file-viewer.js";
 import { fileIcon, iconPath } from "./lib/file-icons.js";
@@ -63,10 +66,13 @@ export default class RanchTopbar extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
-        if (c === "attention:next") this.attentionNext();
+        // keys.json uses "panel:files"; the command palette (mod.json "palette")
+        // uses the argument-free spellings "panel-files", "attention-next".
+        if (c === "attention:next" || c === "attention-next") this.attentionNext();
         else if (c === "launch") this.launch();
+        else if (c === "newspace") this.newSpace();
         else {
-          const m = /^panel:(session|files|changes|settings)$/.exec(c);
+          const m = /^panel[:-](session|files|changes|settings)$/.exec(c);
           if (m) this.togglePanel(m[1]);
         }
         cx.notify();
@@ -99,6 +105,39 @@ export default class RanchTopbar extends View {
       mod: "ranch-launch", kind: "dialog", width: 520, height: 256,
       props: { space: activeSpace?.id },
     });
+  }
+
+  // The New space dialog (ranch-newspace), prefilled from the active space as
+  // the sidebar's New space buttons do.
+  newSpace() {
+    const active = spaces().find(p => p.active);
+    openOverlay({
+      mod: "ranch-newspace", kind: "dialog", width: 560,
+      props: { machine: active?.machine ?? null, folder: active?.folder ?? null },
+    });
+  }
+
+  // The OS window title and the macOS Dock badge (Ranch settings › Window).
+  // Each is sent only when its text changes; turning a setting off hands the
+  // title back to Herdr and clears the badge once.
+  syncWindow(title, badge) {
+    const set = resolveSettings(shared(SETTINGS_KEY)).window;
+    const wantTitle = set.title ? title : null;
+    const wantBadge = set.badge ? badge : null;
+    if (wantTitle !== this.sentTitle && typeof herdrApi.setWindowTitle === "function") {
+      this.sentTitle = wantTitle;
+      try { herdrApi.setWindowTitle(wantTitle); } catch {}
+    }
+    if (wantBadge !== this.sentBadge && typeof herdrApi.setBadge === "function") {
+      this.sentBadge = wantBadge;
+      try { herdrApi.setBadge(wantBadge); } catch {}
+    }
+  }
+
+  // Another layout takes over: give Herdr its own title back and clear the badge.
+  async close() {
+    try { if (this.sentTitle) herdrApi.setWindowTitle?.(null); } catch {}
+    try { if (this.sentBadge) herdrApi.setBadge?.(null); } catch {}
   }
 
   // Shared by the toggle buttons and the panel:* key commands.
@@ -219,6 +258,12 @@ export default class RanchTopbar extends View {
     const queue = attentionQueue(spaces(), shared("ranch.activity") ?? {}, Date.now());
     const blockedCount = queue.filter(e => e.status === "blocked").length;
     const doneCount = queue.length - blockedCount;
+    {
+      const titleTab = activeTab;
+      const titlePanes = titleTab ? paneList.filter(p => p.tab === titleTab.id) : [];
+      const titleProgram = (titlePanes.find(p => p.program?.agent) ?? titlePanes.find(p => p.focused) ?? titlePanes[0])?.program?.name;
+      this.syncWindow(windowTitle(titleTab, space, titleProgram), badgeText(blockedCount));
+    }
     const attentionPill = show.attention && queue.length ? (() => {
       // The tooltip names the tab a click would actually go to.
       const entry = this.attentionTarget(queue, spaces());

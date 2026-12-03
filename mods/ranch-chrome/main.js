@@ -1,7 +1,11 @@
 import { View, div, image, svg } from "gpui-kit";
 import { Popover, h_flex } from "gpui-base";
 import { theme, run, props, window, shared, setShared, updates, layout, agents, spaces, panes, machines, checking, exec, terminals } from "herdr";
+// Newer Herdr functions (layoutOptions, 0.1.19) are read off the namespace so an
+// older Herdr loads the mod and simply goes without them.
+import * as herdrApi from "herdr";
 import { FILTER_KEY, SETTINGS_KEY, resolveSettings } from "./lib/settings.js";
+import { windowShown, readLayoutOptions } from "./lib/panels.js";
 import { effectiveStatus } from "./lib/format.js";
 import {
   parsePs,
@@ -100,6 +104,9 @@ export default class RanchChrome extends View {
       this.pollStats(cx);
       cx.timer.every(1000, (cx) => {
         const interval = this.resOpen ? 2000 : window()?.platform === "windows" ? 30000 : 15000;
+        // Nobody sees the strip: the window is hidden, or the layout's
+        // "Status bar" option (Settings › Look) is off. The open popover always polls.
+        if (!this.resOpen && (!windowShown(window()) || readLayoutOptions(herdrApi.layoutOptions).status_bar === false)) return;
         if (Date.now() - this.lastPollAt >= interval - 50) this.pollStats(cx);
       });
     }

@@ -1,1 +1,13 @@
-{ "place": "none", "title": "Ranch top bar" }
+{
+  "place": "none",
+  "title": "Ranch top bar",
+  "palette": [
+    { "title": "Start agent…", "command": "ranch-topbar.launch", "group": "Ranch", "words": "new agent launch claude codex worktree" },
+    { "title": "New space…", "command": "ranch-topbar.newspace", "group": "Ranch", "words": "folder worktree branch machine" },
+    { "title": "Next agent that needs you", "command": "ranch-topbar.attention-next", "group": "Ranch", "words": "blocked done attention jump" },
+    { "title": "Toggle Session details", "command": "ranch-topbar.panel-session", "group": "Ranch", "words": "panel tasks git pr" },
+    { "title": "Toggle Files", "command": "ranch-topbar.panel-files", "group": "Ranch", "words": "panel browser tree" },
+    { "title": "Toggle Changes", "command": "ranch-topbar.panel-changes", "group": "Ranch", "words": "panel diff git stage commit" },
+    { "title": "Ranch settings", "command": "ranch-topbar.panel-settings", "group": "Ranch", "words": "panel preferences options" }
+  ]
+}

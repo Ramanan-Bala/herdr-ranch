@@ -85,7 +85,7 @@ import {
 } from "./model.js";
 import { homeCache } from "./lib/home.js";
 import { EdgeGrip } from "./lib/edge-grip.js";
-import { blockShown, PanelVisibility } from "./lib/panels.js";
+import { blockShown, PanelVisibility, windowShown } from "./lib/panels.js";
 
 const MAX_FILES = 20;
 
@@ -159,7 +159,7 @@ export default class RanchSession extends View {
     // Closed (or another panel on top): task stores still load (the top bar's
     // task count comes from here), but git, gh and adapter checks wait until
     // the panel is shown again (lib/panels.js).
-    this.vis = new PanelVisibility(() => blockShown(layout(), { id: "session", mod: "ranch-session" }));
+    this.vis = new PanelVisibility(() => windowShown(appWindow()) && blockShown(layout(), { id: "session", mod: "ranch-session" }));
     cx.timer.every(1000, (cx) => this.pump(cx));
     // Keep sub-agent activity statuses (store-based) fresh on screen.
     cx.timer.every(3000, (cx) => {

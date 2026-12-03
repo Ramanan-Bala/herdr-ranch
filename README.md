@@ -15,7 +15,7 @@ Ranch is a layout plus ten mods for the Herdr app. It puts a projects sidebar of
 
 It works with **Claude Code, Codex, OpenCode, Pi and Antigravity**, on this computer and on remote Herdr machines. An optional task-reporting bridge (`ranch-tasks`) lets agents publish their plan, so the UI can show what each one is doing as it works.
 
-- **Requires:** herdr-app ≥ 0.1.15, herdr-core (`hc`) ≥ 0.1.20, Node.js (for task reporting and usage helpers), `git`. `gh` (authenticated) is optional and turns on the PR features.
+- **Requires:** herdr-app ≥ 0.1.15 (0.1.19 recommended: newer features below turn on by themselves), herdr-core (`hc`) ≥ 0.1.20, Node.js (for task reporting and usage helpers), `git`. `gh` (authenticated) is optional and turns on the PR features.
 - **Spec:** [`RECIPE.md`](RECIPE.md) is the full layout recipe (sizes, behaviours, limits). [`requirements.md`](requirements.md) is the design spec.
 
 ---
@@ -47,6 +47,12 @@ It works with **Claude Code, Codex, OpenCode, Pi and Antigravity**, on this comp
 - **Resource manager.** Memory and CPU per space, tab and terminal, orphaned terminals, listening ports. You can end processes from here.
 - **Remote machines.** Remote spaces, folders, git and task stores work the same way as local ones.
 - **Self-update.** Check for and apply updates from the settings panel.
+- **Look options.** Settings › Look shows Ranch's own options: pane gaps (hairlines or rounded cards), fading the panes you're not in, a focus outline, and the status bar on or off. *(Herdr 0.1.19)*
+- **Command palette.** Start agent, New space, Next agent that needs you, and every panel toggle are listed under "Ranch". *(0.1.18)*
+- **Ctrl/Cmd-click a file path** in a terminal to open it in Ranch's viewer tab. By default this applies only to terminals on remote machines, which Herdr can't open itself; switch to "Always" in Ranch settings. *(0.1.17)*
+- **Drag files into a terminal.** Drag a row from Files or Changes onto a terminal to type its path there. *(0.1.16)*
+- **Window title and Dock badge.** The OS window title follows the current tab ("fix login — ranch") for window switchers and time trackers. On macOS, the Dock icon counts blocked agents. Both can be turned off in Ranch settings. *(0.1.16)*
+- **Quiet when hidden.** While the window is minimized or covered, panels, the resource strip, usage and remote git stop polling, then catch up when it's back. *(0.1.18)*
 
 ## Layout
 
@@ -66,6 +72,19 @@ It works with **Claude Code, Codex, OpenCode, Pi and Antigravity**, on this comp
 ```
 
 Defined in [`layouts/ranch.json`](layouts/ranch.json), preview art in [`layouts/ranch.svg`](layouts/ranch.svg).
+
+### Look options (Settings › Look)
+
+Declared in the layout's `options`. Each value patches the layout with `set`, and Herdr saves your pick in `settings.json`.
+
+| Option | Values | What it changes |
+| --- | --- | --- |
+| Pane gaps | Hairline (default) / 6 / 10 | `main`: hairlines between panes, or rounded 10px cards with that gap on `chrome` |
+| Fade other panes | Off (default) / Subtle / Strong | `main` pane `veil` 0.15 / 0.35 |
+| Focus outline | off (default) | `main` pane `focus` 1px `accent` when a tab is split |
+| Status bar | on (default) | hides `status-row`; usage and resources stop polling |
+
+Dragging the panel's divider highlights it in `accent`.
 
 | Region | Block | Mod | Size |
 | --- | --- | --- | --- |
@@ -87,11 +106,11 @@ Every mod lives in `mods/ranch-*/` and is `place: "none"`. Ranch places them onl
 | --- | --- |
 | [`ranch-chrome`](mods/ranch-chrome) | Brand header (logo, space search, sidebar collapse) and the right side of the status bar: the **Resource Manager** popover (memory and CPU per terminal, orphans, ports, end processes), terminal count, ports and hosts. |
 | [`ranch-sidebar`](mods/ranch-sidebar) | The projects tree: machines → spaces → git checkouts/worktrees → session cards, with status, branch, diff and PR. Folders are kept after their last session closes. Includes drag reordering, settled-tab groups, status filters, j/k keyboard navigation, and the **tab namer** (`namer.js`), which publishes `ranch.activity`. |
-| [`ranch-topbar`](mods/ranch-topbar) | Current tab (icon, status, space / tab name, branch, cwd), attention pill, agent launchers, and panel toggles. The last open panel is remembered per space. |
+| [`ranch-topbar`](mods/ranch-topbar) | Current tab (icon, status, space / tab name, branch, cwd), attention pill, agent launchers, and panel toggles. The last open panel is remembered per space. Also sets the OS window title and Dock badge, and adds Ranch's command-palette entries. |
 | [`ranch-session`](mods/ranch-session) | Session Details panel: Tasks, Sub-agents, Git and PR cards. |
-| [`ranch-files`](mods/ranch-files) | Read-only file browser. A restyled clone of Herdr 0.1.15's `files` mod. |
+| [`ranch-files`](mods/ranch-files) | Read-only file browser and the file viewer tab. A restyled clone of Herdr 0.1.15's `files` mod. Its `link.js` handles Ctrl/Cmd-clicked file paths in terminals (`link_handlers`). |
 | [`ranch-changes`](mods/ranch-changes) | Git diff viewer with history and stashes. A restyled clone of Herdr 0.1.15's `changes` mod. |
-| [`ranch-settings`](mods/ranch-settings) | All Ranch settings: top-bar agents, card and panel toggles, refresh intervals, tab naming, status-bar items, task-reporting health and setup per machine, and updates. |
+| [`ranch-settings`](mods/ranch-settings) | All Ranch settings: top-bar agents, card and panel toggles, refresh intervals, tab naming, status-bar items, window title / Dock badge, Ctrl-click links, task-reporting health and setup per machine, and updates. |
 | [`ranch-launch`](mods/ranch-launch) | **Start agent** dialog (`⌘⌥N`): prompt, agent picker, and an optional new worktree and branch. |
 | [`ranch-newspace`](mods/ranch-newspace) | **New space** dialog: machine, folder (with a remote-aware folder browser), worktree and branch. |
 | [`ranch-usage`](mods/ranch-usage) | Usage meter for agent rate limits, with a hover panel and display preferences. Adapted from Orca's usage-limits mod. |
@@ -109,6 +128,8 @@ From [`keys.json`](keys.json) (layout `ranch`). Use `Ctrl+Alt` instead of `⌘�
 | `⌘⌥1` / `2` / `3` / `4` | Toggle the Session / Files / Changes / Settings panel |
 | `⌘⌥J` | Jump to the next blocked or done tab |
 | `⌘⌥N` | Open the Start-agent dialog |
+
+The same actions, plus **New space…**, are in the command palette under "Ranch" (`mods/ranch-topbar/mod.json` `palette`).
 
 With the sidebar focused: `j`/`k` or arrows to move, `Enter` to select, `→` to switch to the pane, `x` to settle or unsettle, `p` to peek the agent, `c` to copy the branch.
 

@@ -250,3 +250,28 @@ export function closeConfirmProps(tabId, lastTab) {
 export function agentStatus(nativeStatus, activity, now) {
   return effectiveStatus({ status: nativeStatus ?? null }, activity, now).status;
 }
+
+/**
+ * The OS window title for the shown tab (Herdr 0.1.16+ setWindowTitle):
+ * "tab — space", read by window switchers, taskbars and time trackers. An
+ * unnamed tab (its number, or a "tb3" address) is named by its program.
+ * @param {{name: string, named?: boolean}|null|undefined} tab
+ * @param {{name: string}|null|undefined} space
+ * @param {string|null|undefined} programName
+ * @returns {string|null} null when no space is shown (Herdr's own title)
+ */
+export function windowTitle(tab, space, programName) {
+  if (!space?.name) return null;
+  const unnamed = !tab || /^tb\d+$/.test(tab.name) || (!tab.named && /^\d+$/.test(tab.name));
+  const name = unnamed ? programName || null : tab.name;
+  return name && name !== space.name ? `${name} — ${space.name}` : space.name;
+}
+
+/**
+ * The Dock badge text (Herdr 0.1.16+ setBadge): how many agents are blocked
+ * on the person, or null for no badge.
+ * @param {number} blocked
+ */
+export function badgeText(blocked) {
+  return Number.isInteger(blocked) && blocked > 0 ? String(blocked) : null;
+}

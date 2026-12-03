@@ -267,3 +267,19 @@ test("agentStatus", async () => {
   assert.equal(agentStatus(null, { state: "working", at: now - ACTIVITY_STALE_MS - 1 }, now), "idle");
   assert.equal(agentStatus("working", null, now), "working");
 });
+
+test("windowTitle: tab — space, unnamed tabs by program, nothing without a space", async () => {
+  const { windowTitle } = await import("../lib/format.js");
+  assert.equal(windowTitle({ name: "fix login", named: true }, { name: "ranch" }, "Claude Code"), "fix login — ranch");
+  assert.equal(windowTitle({ name: "2", named: false }, { name: "ranch" }, "Claude Code"), "Claude Code — ranch");
+  assert.equal(windowTitle({ name: "tb3", named: false }, { name: "ranch" }, null), "ranch");
+  assert.equal(windowTitle({ name: "ranch", named: true }, { name: "ranch" }, null), "ranch");
+  assert.equal(windowTitle(null, null, "zsh"), null);
+});
+
+test("badgeText: blocked count, or no badge", async () => {
+  const { badgeText } = await import("../lib/format.js");
+  assert.equal(badgeText(3), "3");
+  assert.equal(badgeText(0), null);
+  assert.equal(badgeText(undefined), null);
+});

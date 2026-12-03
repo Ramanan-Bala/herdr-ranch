@@ -45,9 +45,39 @@ export function blockShown(root, { id, mod } = {}) {
 }
 
 /**
+ * Is the window on screen? Herdr 0.1.18+ reports `window().visible`: false
+ * when the window is minimized, hidden, fully covered, on another macOS Space
+ * or on a sleeping display. Mod timers keep running then, so pollers check
+ * this and skip work nobody can see. Unknown (no window during
+ * `herdr-app check`, or an older Herdr without the field): true, so work is
+ * never skipped by mistake.
+ * @param {{visible?: boolean}|null|undefined} win  herdr window()
+ * @returns {boolean}
+ */
+export function windowShown(win) {
+  return win?.visible !== false;
+}
+
+/**
+ * The layout option values (Herdr 0.1.19+ `layoutOptions()`), or {} where the
+ * running Herdr has no such function or it throws.
+ * @param {(() => Record<string, unknown>)|undefined} fn
+ * @returns {Record<string, unknown>}
+ */
+export function readLayoutOptions(fn) {
+  if (typeof fn !== "function") return {};
+  try {
+    const v = fn();
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
  * Tracks one panel's visibility across ticks so it can skip work while hidden
  * and catch up once on show.
- *   const vis = new PanelVisibility(() => blockShown(layout(), {...}));
+ *   const vis = new PanelVisibility(() => windowShown(window()) && blockShown(layout(), {...}));
  *   if (!vis.check()) return;     // hidden: skip
  *   if (vis.justShown) refresh(); // first tick after it was hidden
  */
