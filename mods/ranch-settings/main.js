@@ -1,5 +1,5 @@
 import { View, div, image, svg } from "gpui-kit";
-import { Popover, v_flex, h_flex } from "gpui-base";
+import { Popover, v_flex, h_flex, InputState, Input } from "gpui-base";
 import { theme, shared, setShared, run, exec, home, knownAgents, nextCommand, spaces, readTextFile, layout, window as appWindow } from "herdr";
 import { runGh } from "./lib/git.js";
 import { SETTINGS_KEY, MAX_AGENTS, resolveSettings, withSetting } from "./lib/settings.js";
@@ -9,6 +9,7 @@ import { pushBridge, bridgeMissing } from "./lib/remote-bridge.js";
 import { EdgeGrip } from "./lib/edge-grip.js";
 import { KNOWN_KEY, KNOWN_ON_SETTINGS_MS, refreshKnownAgents } from "./lib/known-agents.js";
 import { blockShown, PanelVisibility, windowShown } from "./lib/panels.js";
+import { pingUrl, headerText } from "./lib/ping.js";
 
 // Ranch settings panel: one flat list. Every row sits on the same grid
 // (label left, control right, 28px tall); sections are split by a hairline,
@@ -42,6 +43,16 @@ const cmp = (a, b) => {
 export default class RanchSettings extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
+    // Phone ping fields: saved on Enter or when the field loses focus.
+    const ping = this.s().ping;
+    this.pingTopic = InputState.new({ value: ping.topic, placeholder: "your-private-topic" });
+    this.pingServer = InputState.new({ value: ping.server, placeholder: "https://ntfy.sh" });
+    for (const [input, path] of [[this.pingTopic, "ping.topic"], [this.pingServer, "ping.server"]]) {
+      const save = (_e, cx) => { this.set(path, input.value().trim()); this.pingNote = ""; cx.notify(); };
+      input.on("submit", save);
+      input.on("blur", save);
+    }
+    this.pingNote = "";
     // knownAgents() result: [{key, name, icon, tint, run, installed}]. It can take
     // ~30 s (it asks the login shell), so start from the last cached answer.
     this.known = shared(KNOWN_KEY) ?? null;
@@ -545,6 +556,44 @@ export default class RanchSettings extends View {
     ]);
   }
 
+  // Phone ping when away (lib/ping.js; sent by the sidebar's activity feed).
+  sectionPing(t, s) {
+    const p = s.ping;
+    const url = pingUrl(p.server, p.topic);
+    const field = (_id, input) => Input.new(input).w(170).h(24).px(7).rounded(5).border_1().border_color(t.input)
+      .bg(t.background).text_size(11.5).text_color(t.foreground);
+    const rows = [
+      this.toggle("ping-on", "Ping my phone when an agent needs me", p.on, "ping.on"),
+      this.row("ping-topic", "ntfy topic", field("ping-topic-input", this.pingTopic),
+        { hint: "Anyone who knows the topic can read it: make it hard to guess" }),
+      this.row("ping-server", "Server", field("ping-server-input", this.pingServer)),
+      this.row("ping-delay", "After", this.seg("ping-delay", p.delaySec, [[30, "30 s"], [60, "1 min"], [300, "5 min"]], "ping.delaySec"),
+        { hint: "Blocked this long while the Herdr window is away" }),
+      this.toggle("ping-details", "Include agent, space and session title", p.details, "ping.details"),
+      this.row("ping-test", "Send a test message", this.button("ping-test-btn", "Send", (_e, cx) => this.sendTestPing(cx), { disabled: !url })),
+    ];
+    if (this.pingNote) rows.push(this.note(this.pingNote));
+    else if (p.on && !url) rows.push(this.note("Set a topic (letters, digits, - and _) and an https server.", t.blocked));
+    return this.section("ping", "Phone", rows);
+  }
+
+  sendTestPing(cx) {
+    const p = this.s().ping;
+    const url = pingUrl(p.server, p.topic);
+    if (!url) return;
+    this.pingNote = "Sending…";
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const r = await fetch(url, { method: "POST", headers: { Title: headerText("Ranch test"), Tags: "bell" }, body: "Ranch can reach your phone." });
+        this.pingNote = r && r.ok === false ? `The server answered ${r.status}.` : "Sent. Check your phone.";
+      } catch (e) {
+        this.pingNote = `Couldn't send: ${String(e?.message ?? e).split("\n")[0]}`;
+      }
+      cx.notify();
+    });
+  }
+
   // Task reporting, Ranch updates and tool health, each one line; details only
   // when something needs the person.
   sectionSystem(t) {
@@ -616,6 +665,12 @@ export default class RanchSettings extends View {
     ].filter(Boolean);
     for (const [label, what] of problems) rows.push(this.row(`sys-${label}`, label, this.status(what, t.blocked)));
 
+    rows.push(this.row("open-rules", "Agent rules (AGENTS.md, CLAUDE.md)", this.status("Edit", t.dim), {
+      onClick: () => {
+        const active = spaces().find((sp) => sp.active);
+        run("tab.new", { space: active?.id, mod: "ranch-rules", name: "Agent rules", props: { machine: active?.machine ?? null } });
+      },
+    }));
     rows.push(this.row("open-herdr-settings", "Herdr settings", this.status("Open", t.dim), { onClick: () => run("app.settings") }));
     return this.section("system", "System", rows);
   }
@@ -647,6 +702,7 @@ export default class RanchSettings extends View {
         this.sectionSession(t, s),
         this.sectionWindow(t, s),
         this.sectionInbox(t, s),
+        this.sectionPing(t, s),
         this.sectionSystem(t),
       ]);
   }

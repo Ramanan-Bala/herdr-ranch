@@ -45,6 +45,10 @@ export const DEFAULTS = Object.freeze({
   window: { title: true, badge: true },
   // The Inbox: a working agent with nothing reported for this long is listed as quiet (0: never).
   inbox: { quietMinutes: 10 },
+  // Phone ping (off until set up): an agent needs you while the window is away
+  // for `delaySec` -> one message to your ntfy topic. `details` adds the
+  // program, space and session title to the message.
+  ping: { on: false, server: "https://ntfy.sh", topic: "", delaySec: 60, details: false },
 });
 
 const LINK_OPEN = ["off", "remote", "all"];

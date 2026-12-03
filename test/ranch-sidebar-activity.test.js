@@ -31,6 +31,7 @@ export const terminals = () => [{ address: "t1", state: "live" }];
 export const shared = (k) => H.shared[k];
 export const setShared = (k, v) => { H.shared[k] = v; H.sets.push(k); };
 export const run = (name, args) => { (H.runs ??= []).push([name, args]); };
+export const window = () => H.window?.() ?? { visible: true };
 export const hc = () => Promise.resolve({ code: 1, stdout: "", stderr: "" });
 export const openOverlay = () => "o1";
 export const exec = () => Promise.resolve({ code: 1, stdout: "", stderr: "" });
@@ -150,4 +151,40 @@ test("the feed's first pass renames Ranch-named tabs to \"\" and clears the old 
   for (let i = 0; i < 10; i++) await flush();
   assert.deepEqual(H.runs, [], "only once");
   delete H.spaces;
+});
+
+test("phone ping: off by default; once per blocked spell while the window is away", () => {
+  const feed = new ActivityFeed();
+  const posts = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (url, init) => { posts.push([url, init]); return Promise.resolve({ ok: true }); };
+  const H = globalThis.__namer;
+  const before = H.shared["ranch.settings"];
+  try {
+    H.window = () => ({ visible: false });
+    const digest = { t1: { address: "t1", status: "blocked", since: 1000, program: "Codex", spaceName: "app", title: "Fix login" } };
+    feed.maybePing(digest, 100_000);
+    feed.maybePing(digest, 200_000);
+    assert.equal(posts.length, 0, "no settings: nothing is sent");
+    H.shared["ranch.settings"] = { ping: { on: true, topic: "my-topic", delaySec: 60 } };
+    feed.hiddenSince = null;
+    feed.maybePing(digest, 300_000);
+    assert.equal(posts.length, 0, "the window just went away");
+    feed.maybePing(digest, 361_000);
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0][0], "https://ntfy.sh/my-topic");
+    assert.equal(posts[0][1].body, "Open Herdr to answer.", "no details unless asked");
+    feed.maybePing(digest, 400_000);
+    assert.equal(posts.length, 1, "once per blocked spell");
+    feed.maybePing({ t1: { ...digest.t1, status: "working" } }, 410_000);
+    feed.maybePing({ t1: { ...digest.t1, since: 405_000 } }, 470_000);
+    assert.equal(posts.length, 2, "a new spell pings again");
+    H.window = () => ({ visible: true });
+    feed.maybePing({ t1: { ...digest.t1, since: 500_000 } }, 900_000);
+    assert.equal(posts.length, 2, "not while the window is on screen");
+  } finally {
+    globalThis.fetch = realFetch;
+    H.window = undefined;
+    H.shared["ranch.settings"] = before;
+  }
 });

@@ -8,13 +8,16 @@
 // the tabs Ranch named before are handed back once (releaseAutoNames).
 import {
   spaces, agents, panes, terminals, machines, shared, setShared, run, exec, readTextFile, home, watchFolder,
+  window as appWindow,
 } from "herdr";
 import { listVisible, parseStore, storeAddress, storeCandidates, withPointerIdentity } from "./lib/tasks.js";
-import { AUTONAMES_KEY, SESSIONS_KEY, TASKS_DIR } from "./lib/settings.js";
+import { AUTONAMES_KEY, SESSIONS_KEY, TASKS_DIR, SETTINGS_KEY, resolveSettings } from "./lib/settings.js";
 import { subagentsWorking } from "./lib/format.js";
 import { homeCache } from "./lib/home.js";
 import { pickTabAgent, releaseAutoNames } from "./activity-model.js";
 import { DIGEST_KEY, RECENT_KEY, digestEntry, endedSessions, pushRecent } from "./lib/inbox.js";
+import { pingUrl, pingDue, pruneSent, pingMessage, headerText } from "./lib/ping.js";
+import { windowShown } from "./lib/panels.js";
 
 /** Store re-read cadence without a working folder watch (every tick). */
 const STORE_TTL = 2000;
@@ -184,6 +187,35 @@ export class ActivityFeed {
     }
     this.lastDigest = { ...waiting, ...digest };
     if (JSON.stringify(digest) !== JSON.stringify(shared(DIGEST_KEY) ?? {})) setShared(DIGEST_KEY, digest);
+    this.maybePing(digest);
+  }
+
+  /**
+   * Phone ping (lib/ping.js), only when set up in Ranch settings: agents that
+   * have needed you for `delaySec` while the window was away, once per
+   * blocked spell, in one message.
+   */
+  maybePing(digest, now = Date.now()) {
+    const set = resolveSettings(shared(SETTINGS_KEY)).ping;
+    const shown = windowShown(appWindow());
+    if (shown) this.hiddenSince = null;
+    else this.hiddenSince ??= now;
+    this.pingSent = pruneSent(this.pingSent, digest);
+    const url = set.on ? pingUrl(set.server, set.topic) : null;
+    if (!url) return;
+    const due = pingDue(digest, { hiddenSince: this.hiddenSince, sent: this.pingSent, now, delayMs: Math.max(15, set.delaySec) * 1000 });
+    if (!due.length) return;
+    for (const d of due) this.pingSent[d.address] = d.since;
+    const msg = pingMessage(due, set.details);
+    try {
+      Promise.resolve(fetch(url, {
+        method: "POST",
+        headers: { Title: headerText(msg.title), Tags: "bell", Priority: "high" },
+        body: msg.body,
+      })).catch((err) => this.logOnce(err));
+    } catch (err) {
+      this.logOnce(err);
+    }
   }
 
   /** Hands tabs Ranch named back to Herdr, once (activity-model.js releaseAutoNames). */

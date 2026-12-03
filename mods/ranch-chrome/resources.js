@@ -1,6 +1,7 @@
 import { div, svg } from "gpui-kit";
 import { Checkbox, Tab, Tabs, h_flex, v_flex } from "gpui-base";
-import { run, spaces } from "herdr";
+import { run, spaces, exec, window as appWindow } from "herdr";
+import { openerCommand, previewUrl } from "./lib/ports.js";
 import {
   buildResourceTree,
   buildTerminalInventory,
@@ -382,8 +383,14 @@ function renderResourcesTab(view, t, stats) {
   if (Array.isArray(stats.ports) && stats.ports.length > 0) {
     out.push(v_flex().id("sb-res-ports").w_full().gap(4).pt(8).border_t(1).border_color(t.border)
       .child(div().text_size(11).font_semibold().text_color(t.muted).child("Listening ports"))
-      .children(stats.ports.map((p) => div().id(`sb-res-port-${p.port}`).px(4).text_size(11.5).text_color(t.muted)
-        .child(`:${p.port}  ${p.command}`))));
+      .children(stats.ports.map((p) => h_flex().id(`sb-res-port-${p.port}`).px(4).gap(6).rounded(4).text_size(11.5).text_color(t.muted)
+        .cursor_pointer().hover((h) => h.bg(t.hover).text_color(t.foreground))
+        .on_click(() => {
+          const [cmd, args] = openerCommand(appWindow()?.platform, previewUrl(p.port));
+          exec(cmd, args).catch(() => {});
+        })
+        .child(div().flex_1().min_w(0).truncate().child(`:${p.port}  ${p.command}`))
+        .child(div().flex_none().text_color(t.accent).child("Open")))));
   }
 
   return out;

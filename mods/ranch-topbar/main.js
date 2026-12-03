@@ -71,6 +71,9 @@ export default class RanchTopbar extends View {
         if (c === "attention:next" || c === "attention-next") this.attentionNext();
         else if (c === "launch") this.launch();
         else if (c === "newspace") this.newSpace();
+        else if (c === "ports") openOverlay({ mod: "ranch-port", kind: "dialog", width: 460, height: 380 });
+        else if (c === "rules") this.openRules();
+        else if (c === "compare") openOverlay({ mod: "ranch-compare", kind: "window", key: "ranch-compare", width: 720, height: 460 });
         else {
           const m = /^panel[:-](session|files|changes|settings|inbox)$/.exec(c);
           if (m) this.togglePanel(m[1]);
@@ -105,6 +108,12 @@ export default class RanchTopbar extends View {
       mod: "ranch-launch", kind: "dialog", width: 560, height: 380,
       props: { space: activeSpace?.id },
     });
+  }
+
+  // The agent rules editor (ranch-rules) for the active space's folder, as a tab.
+  openRules() {
+    const active = spaces().find(p => p.active);
+    run("tab.new", { space: active?.id, mod: "ranch-rules", name: "Agent rules", props: { machine: active?.machine ?? null } });
   }
 
   // The New space dialog (ranch-newspace), prefilled from the active space as

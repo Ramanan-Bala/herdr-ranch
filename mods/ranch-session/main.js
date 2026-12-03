@@ -1657,7 +1657,10 @@ export default class RanchSession extends View {
         .child(btn("act-undo", "Undo last turn…", () => openOverlay({
           mod: "ranch-undo", kind: "dialog", width: 560, height: 480,
           props: { terminal: addr, cwd: s.cwd, machine: s.machine },
-        }), !s.cwd)))
+        }), !s.cwd))
+        .child(btn("act-port", "Preview port…", () => openOverlay({
+          mod: "ranch-port", kind: "dialog", width: 460, height: 380, props: { machine: s.machine },
+        }))))
       .when(Boolean(note), (e) => e.child(div().text_size(11).text_color(t.dim).child(note)));
   }
 
