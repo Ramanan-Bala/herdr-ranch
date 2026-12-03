@@ -25,6 +25,7 @@ import {
 import { createWatchLoops, WATCHED_REREAD_MS } from "./lib/watch.js";
 import { EdgeGrip } from "./lib/edge-grip.js";
 import { Marquee } from "./lib/marquee.js";
+import { replyOverlay } from "./lib/agent-io.js";
 import { homeCache } from "./lib/home.js";
 import { SETTINGS_KEY, FILTER_KEY, resolveSettings } from "./lib/settings.js";
 import { PRS_FILE, parsePrRegistry, prsFor, registryPrBelongs, repoOfWebBase, samePr } from "./lib/prs.js";
@@ -1479,6 +1480,10 @@ export default class RanchSidebar extends View {
   /** Hover actions for a card's line 1 (PR stays reachable via line 3's link). */
   cardActions(c) {
     const acts = [];
+    // Answer a blocked agent from here: its screen, its choices, a line of text.
+    if (c.primaryAgent && c.status === "blocked") {
+      acts.push({ id: "reply", icon: "message-square-reply", label: "Reply", go: () => openOverlay(replyOverlay(c.primaryAgent)) });
+    }
     if (c.primaryAgent && !c.active) {
       acts.push({ id: "peek", icon: "eye", label: "Peek agent", go: () => run("terminal.peek", { terminal: c.primaryAgent }) });
     }
