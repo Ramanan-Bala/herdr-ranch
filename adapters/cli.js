@@ -9,10 +9,12 @@
 //   update [check] [--yes] [--json]   self-update from the repo's main branch
 //   gc                                delete store files for dead terminals
 //   plan "<status>: <title>" ...      report the whole task list in one go
+//   checkpoint --cwd <dir>            snapshot the worktree for "Undo last turn"
+//                                     (started detached by the prompt hook)
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { hookError, homeDir, recordSharedPr, terminalPath, updateStore } from "./store.js";
 import { parsePlanArgs, planSummary } from "./plan.js";
 import { agentApp } from "../lib/tasks.js";
@@ -25,6 +27,7 @@ import { gcStores, install, statusSummary, uninstall } from "./install.js";
 import { applyUpdate, checkUpdate } from "./update.js";
 import { reminderFor } from "./instructions.js";
 import { doctor } from "./doctor.js";
+import { takeCheckpoint } from "./checkpoint.js";
 
 const TRANSCRIPT_EVENTS = new Set(["UserPromptSubmit", "PostToolUse", "Stop", "SessionEnd"]);
 const MAX_TRANSCRIPT = 20 * 1024 * 1024;
@@ -80,9 +83,39 @@ function runHook(agent, apply) {
     }
     // Shared PR registry, after the store update: same payload, best effort.
     recordSharedPrFromPayload(payload);
+    if (payload.hook_event_name === "UserPromptSubmit") startCheckpoint(payload.cwd);
   } catch (err) {
     hookError(err);
   }
+}
+
+/**
+ * Starts `ranch-tasks checkpoint` detached for the agent's folder, so the
+ * prompt hook returns at once (adapters/checkpoint.js). RANCH_CHECKPOINTS=0
+ * turns checkpoints off.
+ */
+function startCheckpoint(cwd) {
+  if (process.env.RANCH_CHECKPOINTS === "0" || typeof cwd !== "string" || !cwd) return;
+  try {
+    // The entry that is running this hook: bin/ranch-tasks here, bin/ranch-tasks.js installed.
+    const entry = process.argv[1] && existsSync(process.argv[1]) ? process.argv[1] : fileURLToPath(new URL("../bin/ranch-tasks", import.meta.url));
+    const child = spawn(process.execPath, [entry, "checkpoint", "--cwd", cwd], {
+      cwd, detached: true, stdio: "ignore", env: process.env, windowsHide: true,
+    });
+    child.on("error", () => {});
+    child.unref();
+  } catch (err) {
+    hookError(err);
+  }
+}
+
+function runCheckpoint(rest) {
+  const i = rest.indexOf("--cwd");
+  const cwd = i >= 0 ? rest[i + 1] : process.cwd();
+  const terminal = process.env.HC_TERMINAL_ID;
+  if (!terminal) return;
+  const r = takeCheckpoint({ cwd, terminal });
+  if (!r.ok && r.skipped && !/not a git repository|not a repository/i.test(r.skipped)) hookError(`checkpoint: ${r.skipped}`);
 }
 
 const PBTXT_ESCAPES = {
@@ -451,7 +484,7 @@ function humanUpdate(result) {
 }
 
 const USAGE =
-  'usage: ranch-tasks <claude|codex|pi|antigravity|plan "<status>: <title>" ...|doctor [--json]|install [--yes] [--no-instructions] [--agents claude,codex,opencode,pi,antigravity]|uninstall [--yes]|status [--json]|update [check] [--yes] [--json]|gc>';
+  'usage: ranch-tasks <claude|codex|pi|antigravity|plan "<status>: <title>" ...|checkpoint --cwd <dir>|doctor [--json]|install [--yes] [--no-instructions] [--agents claude,codex,opencode,pi,antigravity]|uninstall [--yes]|status [--json]|update [check] [--yes] [--json]|gc>';
 
 export async function main(argv) {
   const [command = "", ...rest] = argv ?? [];
@@ -473,6 +506,10 @@ export async function main(argv) {
   }
   if (command === "plan") {
     runPlan(rest);
+    return;
+  }
+  if (command === "checkpoint") {
+    runCheckpoint(rest);
     return;
   }
   if (command === "install") {

@@ -56,6 +56,7 @@ export const home = () => H.home();
 export const shared = (k) => H.shared(k);
 export const setShared = (k, v) => H.setShared(k, v);
 export const run = (n, a) => H.run(n, a);
+export const hc = () => Promise.resolve({ code: 1, stdout: "", stderr: "" });
 export const openOverlay = (o) => H.openOverlay(o);
 export const exec = (...a) => H.exec(...a);
 export const watchFolder = (...a) => H.watchFolder(...a);

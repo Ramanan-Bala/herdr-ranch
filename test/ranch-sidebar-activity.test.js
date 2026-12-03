@@ -31,6 +31,8 @@ export const terminals = () => [{ address: "t1", state: "live" }];
 export const shared = (k) => H.shared[k];
 export const setShared = (k, v) => { H.shared[k] = v; H.sets.push(k); };
 export const run = (name, args) => { (H.runs ??= []).push([name, args]); };
+export const hc = () => Promise.resolve({ code: 1, stdout: "", stderr: "" });
+export const openOverlay = () => "o1";
 export const exec = () => Promise.resolve({ code: 1, stdout: "", stderr: "" });
 export const readTextFile = () => { H.reads++; return H.hang ? new Promise(() => {}) : Promise.resolve(null); };
 export const home = () => "/home/u";

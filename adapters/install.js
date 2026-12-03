@@ -69,6 +69,7 @@ function runtimeFiles() {
     { src: join(root, "lib", "tasks.js"), dest: join(ranch, "lib", "tasks.js") },
     { src: join(root, "lib", "prs.js"), dest: join(ranch, "lib", "prs.js") },
     { src: join(root, "lib", "tasks-command.js"), dest: join(ranch, "lib", "tasks-command.js") },
+    { src: join(root, "lib", "checkpoints.js"), dest: join(ranch, "lib", "checkpoints.js") },
     // Pi themes and the status-line extension, so install from the installed
     // copy (~/.herdr/ranch) still finds them.
     ...(existsSync(join(root, "adapters", "pi"))
