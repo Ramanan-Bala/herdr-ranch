@@ -133,6 +133,46 @@
         }
       }
     },
+    "pane_header": {
+      "kind": "choice",
+      "label": "Pane headers",
+      "description": "Split panes show their agent, task, progress and branch on top.",
+      "default": "hover",
+      "choices": [
+        {
+          "value": "hover",
+          "label": "On hover"
+        },
+        {
+          "value": "always",
+          "label": "Always"
+        }
+      ],
+      "set": {
+        "hover": {
+          "main": {
+            "content": {
+              "pane": {
+                "header": {
+                  "reveal": "hover"
+                }
+              }
+            }
+          }
+        },
+        "always": {
+          "main": {
+            "content": {
+              "pane": {
+                "header": {
+                  "reveal": "always"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "status_bar": {
       "kind": "switch",
       "label": "Status bar",
@@ -228,7 +268,15 @@
                       "gap": 1,
                       "radius": 0,
                       "background": "background",
-                      "lone": false
+                      "lone": false,
+                      "header": {
+                        "content": {
+                          "mod": "ranch-pane"
+                        },
+                        "height": 26,
+                        "position": "top",
+                        "reveal": "hover"
+                      }
                     }
                   },
                   "background": "border"
@@ -342,5 +390,6 @@
   "ui_font": "Geist Mono",
   "link_handlers": [
     "ranch-files"
-  ]
+  ],
+  "toast": "ranch-toast"
 }

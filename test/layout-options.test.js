@@ -11,16 +11,20 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const layout = JSON.parse(readFileSync(join(root, "layouts/ranch.json"), "utf8"));
 
 const ids = new Set();
+const nodes = new Map();
 (function walk(n) {
-  if (n?.id) ids.add(n.id);
+  if (n?.id) { ids.add(n.id); nodes.set(n.id, n); }
   for (const c of n?.children ?? []) walk(c);
 })(layout);
+const find = (id) => nodes.get(id);
 
 // Fields an option may patch (AGENTS.md: visibility, size and limits, gap,
 // padding, divider, background, border, focus, shadow, radius, corners, and a
 // tab block's content.pane look fields).
 const NODE_FIELDS = new Set(["hidden", "size", "min", "max", "gap", "padding", "divider", "background", "border", "focus", "shadow", "radius", "corners", "content"]);
-const PANE_FIELDS = new Set(["gap", "radius", "background", "border", "focus", "focus_lone", "veil", "corners", "lone"]);
+const PANE_FIELDS = new Set(["gap", "radius", "background", "border", "focus", "focus_lone", "veil", "corners", "lone", "header"]);
+// Look fields of an existing pane header (never its content).
+const HEADER_FIELDS = new Set(["height", "position", "reveal", "program_background"]);
 
 test("layout options: keys, kinds, labels and defaults follow Herdr's rules", () => {
   const options = layout.options;
@@ -59,6 +63,11 @@ test("layout options: patches name existing nodes and only look fields", () => {
             // Only an existing tab block's pane style; never its content itself.
             assert.deepEqual(Object.keys(v), ["pane"], `${key}.${value}.${id}: content patches only pane`);
             for (const pf of Object.keys(v.pane)) assert.ok(PANE_FIELDS.has(pf), `${key}.${value}.${id}: pane.${pf}`);
+            if (v.pane.header) {
+              const authored = find(id)?.content?.pane?.header;
+              assert.ok(authored, `${key}.${value}.${id}: patches a header the layout doesn't have`);
+              for (const hf of Object.keys(v.pane.header)) assert.ok(HEADER_FIELDS.has(hf), `${key}.${value}.${id}: header.${hf}`);
+            }
           }
         }
       }
@@ -81,5 +90,14 @@ test("layout: link handler mods exist and declare link rules with a link.js", ()
     assert.ok(existsSync(join(dir, "link.js")), `${mod}/link.js`);
     const manifest = JSON.parse(readFileSync(join(dir, "mod.json"), "utf8"));
     assert.ok(Array.isArray(manifest.link_handlers) && manifest.link_handlers.length, `${mod} mod.json link_handlers`);
+  }
+});
+
+test("layout: the pane header mod exists and reveal choices are valid", () => {
+  const header = find("main").content.pane.header;
+  assert.equal(header.content.mod, "ranch-pane");
+  assert.ok(existsSync(join(root, "mods", "ranch-pane", "main.js")));
+  for (const patch of Object.values(layout.options.pane_header.set)) {
+    assert.ok(["hover", "always"].includes(patch.main.content.pane.header.reveal));
   }
 });
