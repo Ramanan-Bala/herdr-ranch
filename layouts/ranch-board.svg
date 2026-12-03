@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200">
+  <title>Ranch board layout</title>
+  <rect width="320" height="200" rx="8" fill="#1f2328"/>
+  <!-- sidebar -->
+  <rect x="0" y="0" width="58" height="200" rx="8" fill="#262b31"/>
+  <rect x="8" y="9" width="10" height="10" rx="2.5" fill="#d4532b"/>
+  <g fill="#323840">
+    <rect x="6" y="30" width="46" height="14" rx="3"/>
+    <rect x="6" y="48" width="46" height="14" rx="3"/>
+    <rect x="6" y="66" width="46" height="14" rx="3"/>
+  </g>
+  <!-- top bar -->
+  <rect x="58" y="0" width="262" height="18" fill="#262b31"/>
+  <!-- four columns -->
+  <g>
+    <circle cx="66" cy="27" r="2" fill="#f5a524"/>
+    <rect x="62" y="34" width="38" height="24" rx="4" fill="#323840"/>
+    <rect x="62" y="62" width="38" height="24" rx="4" fill="#2b3036"/>
+    <circle cx="108" cy="27" r="2" fill="#60a5fa"/>
+    <rect x="104" y="34" width="38" height="24" rx="4" fill="#323840"/>
+    <rect x="104" y="62" width="38" height="24" rx="4" fill="#2b3036"/>
+    <rect x="104" y="90" width="38" height="24" rx="4" fill="#2b3036"/>
+    <circle cx="150" cy="27" r="2" fill="#4ade80"/>
+    <rect x="146" y="34" width="38" height="24" rx="4" fill="#323840"/>
+    <circle cx="192" cy="27" r="2" fill="#8b949e"/>
+    <rect x="188" y="34" width="38" height="24" rx="4" fill="#2b3036"/>
+  </g>
+  <!-- the shown tab -->
+  <rect x="232" y="22" width="84" height="150" rx="4" fill="#15181c"/>
+  <g fill="#f1ede4">
+    <rect x="238" y="30" width="44" height="3" rx="1.5" opacity="0.6"/>
+    <rect x="238" y="38" width="60" height="3" rx="1.5" opacity="0.35"/>
+    <rect x="238" y="46" width="36" height="3" rx="1.5" opacity="0.35"/>
+  </g>
+  <!-- status bar -->
+  <rect x="0" y="182" width="320" height="18" fill="#262b31"/>
+</svg>

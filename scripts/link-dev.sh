@@ -12,7 +12,7 @@ link() { # $1 source, $2 target
   else ln -s "$1" "$2"; echo "linked  $2"; fi
 }
 unlink_one() { [ -L "$1" ] && rm "$1" && echo "removed $1" || true; }
-targets="layouts/ranch.json layouts/ranch.svg"
+targets="layouts/ranch.json layouts/ranch.svg layouts/ranch-board.json layouts/ranch-board.svg"
 for m in "$root"/mods/ranch-*/; do targets="$targets mods/$(basename "$m")"; done
 for t in $targets; do
   if [ "$1" = "--unlink" ]; then unlink_one "$herdr/$t"; else link "$root/$t" "$herdr/$t"; fi

@@ -33,6 +33,8 @@ const REMOTE_STORE_TTL = 5000;
 export const PASS_STALL_MS = 15000;
 /** Shared state: { [tabId]: { state, at, subsWorking? } } from Ranch's hooks (see lib/tasks.js). */
 export const ACTIVITY_KEY = "ranch.activity";
+/** The layouts that carry the sidebar (and so this feed). */
+export const RANCH_LAYOUTS = ["ranch", "ranch-board"];
 
 /** A pane in `tabId` running an agent program, shaped like an agents() entry. */
 function paneAgent(panesAll, tabId) {
@@ -123,7 +125,7 @@ export class ActivityFeed {
   }
 
   async pass(gen) {
-    if (shared("layout") !== "ranch") return;
+    if (!RANCH_LAYOUTS.includes(shared("layout"))) return;
     this.releaseNames();
     const agentsNow = agents();
     const panesNow = panes();

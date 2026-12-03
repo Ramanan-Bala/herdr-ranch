@@ -101,3 +101,21 @@ test("layout: the pane header mod exists and reveal choices are valid", () => {
     assert.ok(["hover", "always"].includes(patch.main.content.pane.header.reveal));
   }
 });
+
+test("board layout: same options and ids as Ranch's, plus the board beside the tab", () => {
+  const board = JSON.parse(readFileSync(join(root, "layouts/ranch-board.json"), "utf8"));
+  const boardIds = new Set();
+  (function walk(n) { if (n?.id) boardIds.add(n.id); for (const c of n?.children ?? []) walk(c); })(board);
+  for (const id of ids) assert.ok(boardIds.has(id), `board keeps ${id}`);
+  assert.ok(boardIds.has("board"));
+  assert.deepEqual(Object.keys(board.options), Object.keys(layout.options));
+  for (const [key, opt] of Object.entries(board.options)) {
+    for (const patch of Object.values(opt.set ?? {})) for (const id of Object.keys(patch)) assert.ok(boardIds.has(id), `${key}: ${id}`);
+  }
+  assert.equal(board.preview, "layouts/ranch-board.svg");
+  assert.ok(existsSync(join(root, "layouts/ranch-board.svg")));
+  assert.ok(existsSync(join(root, "mods/ranch-board/main.js")));
+  const keys = JSON.parse(readFileSync(join(root, "keys.json"), "utf8"));
+  assert.equal(keys["layout:ranch"]["ctrl-alt-b"].args.name, "ranch-board");
+  assert.equal(keys["layout:ranch-board"]["ctrl-alt-b"].args.name, "ranch");
+});

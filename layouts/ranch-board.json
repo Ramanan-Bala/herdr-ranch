@@ -1,0 +1,422 @@
+{
+  "id": "root",
+  "type": "column",
+  "title": "Ranch board",
+  "options": {
+    "pane_gaps": {
+      "kind": "choice",
+      "label": "Pane gaps",
+      "description": "Hairlines between split panes, or rounded cards with a gap.",
+      "default": "off",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Hairline"
+        },
+        {
+          "value": "6",
+          "label": "6"
+        },
+        {
+          "value": "10",
+          "label": "10"
+        }
+      ],
+      "set": {
+        "6": {
+          "main": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 6,
+                "radius": null,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [
+                    10,
+                    10,
+                    10,
+                    10
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            }
+          }
+        },
+        "10": {
+          "main": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 10,
+                "radius": null,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [
+                    10,
+                    10,
+                    10,
+                    10
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "fade": {
+      "kind": "choice",
+      "label": "Fade other panes",
+      "description": "Dim the panes you're not typing in, so the focused one stands out.",
+      "default": "off",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Off"
+        },
+        {
+          "value": "subtle",
+          "label": "Subtle"
+        },
+        {
+          "value": "strong",
+          "label": "Strong"
+        }
+      ],
+      "set": {
+        "subtle": {
+          "main": {
+            "content": {
+              "pane": {
+                "veil": 0.15
+              }
+            }
+          }
+        },
+        "strong": {
+          "main": {
+            "content": {
+              "pane": {
+                "veil": 0.35
+              }
+            }
+          }
+        }
+      }
+    },
+    "focus_outline": {
+      "kind": "switch",
+      "label": "Focus outline",
+      "description": "An accent line around the pane that has the keyboard, when a tab is split.",
+      "default": false,
+      "set": {
+        "on": {
+          "main": {
+            "content": {
+              "pane": {
+                "focus": {
+                  "width": 1,
+                  "color": "accent"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "pane_header": {
+      "kind": "choice",
+      "label": "Pane headers",
+      "description": "Split panes show their agent, task, progress and branch on top.",
+      "default": "hover",
+      "choices": [
+        {
+          "value": "hover",
+          "label": "On hover"
+        },
+        {
+          "value": "always",
+          "label": "Always"
+        }
+      ],
+      "set": {
+        "hover": {
+          "main": {
+            "content": {
+              "pane": {
+                "header": {
+                  "reveal": "hover"
+                }
+              }
+            }
+          }
+        },
+        "always": {
+          "main": {
+            "content": {
+              "pane": {
+                "header": {
+                  "reveal": "always"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "status_bar": {
+      "kind": "switch",
+      "label": "Status bar",
+      "description": "Agent usage limits and the resource manager along the bottom.",
+      "default": true,
+      "set": {
+        "off": {
+          "status-row": {
+            "hidden": true
+          }
+        }
+      }
+    }
+  },
+  "titlebar": "none",
+  "traffic_lights": [
+    12,
+    16
+  ],
+  "background": "canvas",
+  "terminal_padding": [
+    14,
+    12
+  ],
+  "children": [
+    {
+      "id": "body",
+      "type": "row",
+      "resizable": false,
+      "divider": {
+        "width": 1,
+        "color": "border"
+      },
+      "children": [
+        {
+          "id": "sidebar",
+          "type": "column",
+          "size": {
+            "px": 268
+          },
+          "min": 44,
+          "max": 480,
+          "background": "chrome",
+          "resizable": false,
+          "children": [
+            {
+              "id": "brand",
+              "type": "block",
+              "size": {
+                "px": 42
+              },
+              "window_drag": true,
+              "content": {
+                "mod": "ranch-chrome"
+              }
+            },
+            {
+              "id": "tree",
+              "type": "block",
+              "content": {
+                "mod": "ranch-sidebar"
+              }
+            }
+          ]
+        },
+        {
+          "id": "work",
+          "type": "column",
+          "resizable": false,
+          "children": [
+            {
+              "id": "tabs",
+              "type": "block",
+              "size": {
+                "px": 42
+              },
+              "window_drag": true,
+              "content": {
+                "mod": "ranch-topbar"
+              }
+            },
+            {
+              "id": "work-body",
+              "type": "row",
+              "gap": 0,
+              "children": [
+                {
+                  "id": "board-body",
+                  "type": "row",
+                  "divider": {
+                    "width": 1,
+                    "color": "border",
+                    "hover": "accent",
+                    "active": "accent"
+                  },
+                  "children": [
+                    {
+                      "id": "board",
+                      "type": "block",
+                      "size": {
+                        "weight": 3
+                      },
+                      "min": 360,
+                      "content": {
+                        "mod": "ranch-board"
+                      }
+                    },
+                    {
+                      "id": "main",
+                      "type": "block",
+                      "content": {
+                        "tab": "active",
+                        "pane": {
+                          "gap": 1,
+                          "radius": 0,
+                          "background": "background",
+                          "lone": false,
+                          "header": {
+                            "content": {
+                              "mod": "ranch-pane"
+                            },
+                            "height": 26,
+                            "position": "top",
+                            "reveal": "hover"
+                          }
+                        }
+                      },
+                      "background": "border",
+                      "size": {
+                        "weight": 2
+                      },
+                      "min": 320
+                    }
+                  ]
+                },
+                {
+                  "id": "panel",
+                  "type": "column",
+                  "hidden": true,
+                  "size": {
+                    "px": 360
+                  },
+                  "min": 280,
+                  "max": 640,
+                  "children": [
+                    {
+                      "id": "panel-body",
+                      "type": "stack",
+                      "active": "session",
+                      "children": [
+                        {
+                          "id": "session",
+                          "type": "block",
+                          "content": {
+                            "mod": "ranch-session"
+                          }
+                        },
+                        {
+                          "id": "files",
+                          "type": "block",
+                          "content": {
+                            "mod": "ranch-files"
+                          }
+                        },
+                        {
+                          "id": "changes",
+                          "type": "block",
+                          "content": {
+                            "mod": "ranch-changes"
+                          }
+                        },
+                        {
+                          "id": "settings",
+                          "type": "block",
+                          "content": {
+                            "mod": "ranch-settings"
+                          }
+                        },
+                        {
+                          "id": "inbox",
+                          "type": "block",
+                          "content": {
+                            "mod": "ranch-inbox"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "divider": {
+                "width": 1,
+                "color": "border",
+                "hover": "accent",
+                "active": "accent"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "status-row",
+      "type": "row",
+      "size": {
+        "px": 28
+      },
+      "resizable": false,
+      "children": [
+        {
+          "id": "usage",
+          "type": "block",
+          "content": {
+            "mod": "ranch-usage",
+            "props": {
+              "align": "left",
+              "showRemaining": false
+            }
+          },
+          "size": {
+            "weight": 1
+          },
+          "min": 130
+        },
+        {
+          "id": "status",
+          "type": "block",
+          "content": {
+            "mod": "ranch-chrome",
+            "props": {
+              "status": true
+            }
+          },
+          "size": {
+            "weight": 1
+          }
+        }
+      ]
+    }
+  ],
+  "preview": "layouts/ranch-board.svg",
+  "ui_font": "Geist Mono",
+  "link_handlers": [
+    "ranch-files"
+  ],
+  "toast": "ranch-toast"
+}

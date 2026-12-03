@@ -71,6 +71,7 @@ export default class RanchTopbar extends View {
         if (c === "attention:next" || c === "attention-next") this.attentionNext();
         else if (c === "launch") this.launch();
         else if (c === "newspace") this.newSpace();
+        else if (c === "board") run("layout.switch", { name: shared("layout") === "ranch-board" ? "ranch" : "ranch-board" });
         else if (c === "ports") openOverlay({ mod: "ranch-port", kind: "dialog", width: 460, height: 380 });
         else if (c === "rules") this.openRules();
         else if (c === "compare") openOverlay({ mod: "ranch-compare", kind: "window", key: "ranch-compare", width: 720, height: 460 });
