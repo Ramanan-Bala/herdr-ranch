@@ -980,7 +980,7 @@ export default class RanchSidebar extends View {
       .on_click((_e, cx) => {
         cx.stop_propagation();
         run("space.select", { id: space });
-        openOverlay({ mod: "ranch-launch", kind: "dialog", width: 520, height: 256, props: { space } });
+        openOverlay({ mod: "ranch-launch", kind: "dialog", width: 560, height: 380, props: { space } });
       })
       .child(svg(ICON("sparkle")).size(11));
   }
@@ -1126,7 +1126,7 @@ export default class RanchSidebar extends View {
           // (herdr.d.ts), so the dialog's fallback to the active space picks
           // the one this just opened.
           this.reopenDormant(e);
-          openOverlay({ mod: "ranch-launch", kind: "dialog", width: 520, height: 256 });
+          openOverlay({ mod: "ranch-launch", kind: "dialog", width: 560, height: 380 });
         })))
       .when(!hovered && !hasLive && !renaming, (el) => el.child(div().flex_none().text_size(10.5).text_color(t.dim)
         .child("No sessions")))
@@ -1179,7 +1179,7 @@ export default class RanchSidebar extends View {
         .child(iconBtn("plus", "plus", "New terminal here", open))
         .child(iconBtn("spark", "sparkle", "Start agent here", () => {
           open();
-          openOverlay({ mod: "ranch-launch", kind: "dialog", width: 520, height: 256 });
+          openOverlay({ mod: "ranch-launch", kind: "dialog", width: 560, height: 380 });
         })))
       .child(div().flex_none().size(16));
     const sub = h_flex().flex_none().h(16).pl(32).pr(8).items_center()
@@ -1243,6 +1243,18 @@ export default class RanchSidebar extends View {
       if (stat.del > 0) right.push(div().flex_none().text_size(10.5).text_color(t.ansi1).child(`\u2212${stat.del}`));
     }
     if (rows.pr && entry.pr) right.push(this.prBadge(`pr-wt-${foldKey}`, entry.pr));
+    // Its PR merged: offer to remove the worktree (Herdr's Remove worktree dialog asks first).
+    if (co?.linked && entry.pr?.state === "merged") {
+      right.push(div().id(`cleanup-${foldKey}`).flex_none().size(16).rounded(4).flex().items_center().justify_center()
+        .text_color(t.ansi5).hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .tooltip("PR merged: clean up this worktree")
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          openOverlay({ mod: "worktree", kind: "dialog", props: { space: entry.space, action: "remove" } });
+        })
+        .child(svg(ICON("trash")).size(10)));
+    }
     if (rows.pr && entry.recorded?.length) right.push(
       h_flex().flex_none().gap(3).children(this.recordedBadges(`rec-wt-${foldKey}`, entry.recorded)));
     const head = h_flex().id(`worktree-head-${foldKey}`).flex_none().h(22).pl(10).pr(8).gap(8).items_center()

@@ -102,7 +102,7 @@ export default class RanchTopbar extends View {
   launch() {
     const activeSpace = spaces().find(p => p.active);
     openOverlay({
-      mod: "ranch-launch", kind: "dialog", width: 520, height: 256,
+      mod: "ranch-launch", kind: "dialog", width: 560, height: 380,
       props: { space: activeSpace?.id },
     });
   }

@@ -1474,6 +1474,13 @@ export default class RanchSession extends View {
       if (pr.behind) pills.push(this.pill(t, "Behind base", "blocked"));
       if (pills.length) card.child(h_flex().gap(4).flex_wrap().children(pills));
 
+      // Merged from a linked worktree: it can go (Herdr's Remove worktree dialog asks first).
+      if (pr.state === "merged" && sum?.linked && s.space) {
+        card.child(h_flex().id("pr-cleanup").gap(6).items_center()
+          .child(div().flex_1().min_w(0).text_size(11.5).text_color(t.muted).child("Merged. This worktree's work is in."))
+          .child(this.smallDim(t, "pr-cleanup-go", "Clean up worktree…",
+            () => openOverlay({ mod: "worktree", kind: "dialog", props: { space: s.space.id, action: "remove" } }))));
+      }
       if (pr.approvedBy?.length) {
         card.child(div().text_size(11).text_color(t.done).child(`Approved by ${pr.approvedBy.join(", ")}`));
       }
