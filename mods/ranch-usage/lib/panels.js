@@ -115,3 +115,73 @@ export class PanelVisibility {
     return m;
   }
 }
+
+/**
+ * Has the window got the keyboard? (`window().active`.) Unknown: true.
+ * @param {{active?: boolean}|null|undefined} win  herdr window()
+ */
+export function windowFocused(win) {
+  return win?.active !== false;
+}
+
+/**
+ * Paces a panel's automatic git scans the way Herdr 0.1.18's own Files and
+ * Changes do: after a slow scan (0.5 s or more) the next folder-change scan
+ * waits 5× as long as it took (at most 60 s), and the safety-net poll at
+ * least that, and never sooner than every 10 s. A folder change that arrives
+ * while waiting is kept and run by the next poll tick once the wait is over.
+ * Scans the person asks for (stage, commit, switching context) don't go
+ * through this.
+ *   pacer.started(); ...git...; pacer.finished();
+ *   watch: if (pacer.watchReady()) refresh();
+ *   timer: if (pacer.takeDue() || pacer.pollReady()) refresh();
+ */
+export class ScanPacer {
+  constructor({ minPollMs = 10000, maxDelayMs = 60000, slowMs = 500, factor = 5 } = {}) {
+    this.minPollMs = minPollMs;
+    this.maxDelayMs = maxDelayMs;
+    this.slowMs = slowMs;
+    this.factor = factor;
+    this.watchAt = 0;
+    this.pollAt = 0;
+    this.pending = false;
+    this.startedAt = null;
+    this.lastDuration = 0;
+  }
+
+  started(now = Date.now()) {
+    this.startedAt = now;
+  }
+
+  finished(now = Date.now()) {
+    if (this.startedAt == null) return;
+    const took = Math.max(0, now - this.startedAt);
+    this.startedAt = null;
+    this.lastDuration = took;
+    const delay = took < this.slowMs ? 0 : Math.min(this.maxDelayMs, this.factor * took);
+    this.watchAt = now + delay;
+    this.pollAt = now + Math.max(this.minPollMs, delay);
+  }
+
+  /** A folder change: scan now, or remember it for takeDue(). */
+  watchReady(now = Date.now()) {
+    if (now >= this.watchAt) {
+      this.pending = false;
+      return true;
+    }
+    this.pending = true;
+    return false;
+  }
+
+  /** A folder change was held back and its wait is over (once). */
+  takeDue(now = Date.now()) {
+    if (!this.pending || now < this.watchAt) return false;
+    this.pending = false;
+    return true;
+  }
+
+  /** The safety-net poll may scan. */
+  pollReady(now = Date.now()) {
+    return now >= this.pollAt;
+  }
+}

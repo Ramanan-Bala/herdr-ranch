@@ -82,3 +82,35 @@ test("readLayoutOptions: missing or throwing layoutOptions reads as no options",
   assert.deepEqual(readLayoutOptions(() => null), {});
   assert.deepEqual(readLayoutOptions(() => ({ status_bar: false })), { status_bar: false });
 });
+
+test("windowFocused: only an explicit active:false", async () => {
+  const { windowFocused } = await import("../lib/panels.js");
+  assert.equal(windowFocused({ active: false }), false);
+  assert.equal(windowFocused({ active: true }), true);
+  assert.equal(windowFocused(null), true);
+});
+
+test("ScanPacer: fast scans don't wait; slow ones back off 5x, capped at 60 s", async () => {
+  const { ScanPacer } = await import("../lib/panels.js");
+  const p = new ScanPacer();
+  p.started(0); p.finished(200);
+  assert.equal(p.watchReady(201), true, "fast scan: a change scans at once");
+  assert.equal(p.pollReady(5000), false, "poll never sooner than 10 s");
+  assert.equal(p.pollReady(10_200), true);
+  p.started(20_000); p.finished(22_000); // 2 s scan -> 10 s wait
+  assert.equal(p.watchReady(25_000), false, "held back");
+  assert.equal(p.takeDue(30_000), false, "still waiting");
+  assert.equal(p.takeDue(32_000), true, "the held change runs once the wait is over");
+  assert.equal(p.takeDue(33_000), false, "only once");
+  p.started(40_000); p.finished(70_000); // 30 s scan -> capped at 60 s
+  assert.equal(p.watchReady(129_000), false);
+  assert.equal(p.watchReady(130_000), true);
+  assert.equal(p.pollReady(130_000), true);
+});
+
+test("ScanPacer: finished() without started() changes nothing", async () => {
+  const { ScanPacer } = await import("../lib/panels.js");
+  const p = new ScanPacer();
+  p.finished(5000);
+  assert.equal(p.watchReady(0), true);
+});
