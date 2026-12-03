@@ -8,9 +8,8 @@ import {
   spaces, panes, agents, run, openOverlay, theme, window, shared, layout,
   settings, knownAgents, nextCommand, setShared,
 } from "herdr";
-import { AUTONAMES_KEY, SETTINGS_KEY, resolveSettings } from "./lib/settings.js";
+import { SETTINGS_KEY, resolveSettings } from "./lib/settings.js";
 import { KNOWN_KEY, KNOWN_EVERY_MS, KNOWN_ON_SETTINGS_MS, refreshKnownAgents } from "./lib/known-agents.js";
-import { ownership } from "./lib/naming.js";
 import { effectiveStatus, attentionQueue, closeNeedsConfirm, closeConfirmProps, windowTitle, badgeText } from "./lib/format.js";
 // Newer Herdr functions (setWindowTitle, setBadge: 0.1.16) are read off the
 // namespace so an older Herdr still loads the bar and simply goes without them.
@@ -309,7 +308,7 @@ export default class RanchTopbar extends View {
     };
 
     // The current tab, inline on the bar (no pill), in order: status, agent logo,
-    // [space /] title, [auto/lock marker], close. Repo, worktree and branch live
+    // [space /] title, close. Repo, worktree and branch live
     // in the bottom status bar. Optional parts follow Ranch settings (topbar.*).
     const left = tab && (() => {
       // The pane this tab shows: the agent's pane, else the focused/first pane.
@@ -318,7 +317,6 @@ export default class RanchTopbar extends View {
       const program = pane?.program;
       const unnamed = /^tb\d+$/.test(tab.name) || (!tab.named && /^\d+$/.test(tab.name));
       const name = unnamed ? program?.name ?? "Terminal" : tab.name;
-      const auto = shared(AUTONAMES_KEY)?.[tab.id];
       const close = (_e, cx) => {
         cx.stop_propagation();
         const busy = closeNeedsConfirm({ tabId: tab.id, tab, agents: agents(), panes: panes(), activity: shared("ranch.activity")?.[tab.id], now: Date.now() });
@@ -359,10 +357,6 @@ export default class RanchTopbar extends View {
           .child(div().text_color(t.dim).flex_none().child("/")))
         .child(this.marquee.render(mqKey, name, el => el.max_w(320).min_w(0),
           el => el.text_color(viewing ? t.muted : t.foreground).when(!viewing, e => e.font_semibold())))
-        .when(show.marker && tab.named && ownership(tab, auto) === "auto", el => el.child(div().id(`auto-${tab.id}`).text_size(10).text_color(t.dim).flex_none()
-          .child("auto")))
-        .when(show.marker && tab.named && ownership(tab, auto) === "locked", el => el.child(div().id(`lock-${tab.id}`).text_size(10).text_color(t.dim).flex_none()
-          .child("✎")))
         .child(tabClose(`close-${tab.id}`, close));
     })();
 

@@ -4,10 +4,10 @@ import { DEFAULTS, MAX_AGENTS, resolveSettings, withSetting } from "../lib/setti
 
 test("resolveSettings fills defaults and ignores junk", () => {
   assert.deepEqual(resolveSettings(null), DEFAULTS);
-  const s = resolveSettings({ naming: { exitMode: "revert", maxLen: "x", bogus: 1 }, agents: ["claude", 3], nope: true });
-  assert.equal(s.naming.exitMode, "revert");
-  assert.equal(s.naming.maxLen, 32);
-  assert.equal(s.naming.bogus, undefined);
+  const s = resolveSettings({ refresh: { remoteGitSec: 30, prSec: "x", bogus: 1 }, agents: ["claude", 3], nope: true, naming: { enabled: true } });
+  assert.equal(s.refresh.remoteGitSec, 30);
+  assert.equal(s.refresh.bogus, undefined);
+  assert.equal(s.naming, undefined, "the old tab-naming settings are dropped");
   assert.deepEqual(s.agents, ["claude"]);
   assert.equal(s.nope, undefined);
   assert.equal(s.refresh.prSec, 120);
@@ -20,10 +20,10 @@ test("usage.show defaults to true and only takes booleans", () => {
 });
 
 test("withSetting sets nested paths without mutating", () => {
-  const a = { naming: { enabled: true } };
-  const b = withSetting(a, "naming.exitMode", "check");
-  assert.deepEqual(a, { naming: { enabled: true } });
-  assert.deepEqual(b, { naming: { enabled: true, exitMode: "check" } });
+  const a = { links: { open: "remote" } };
+  const b = withSetting(a, "window.badge", false);
+  assert.deepEqual(a, { links: { open: "remote" } });
+  assert.deepEqual(b, { links: { open: "remote" }, window: { badge: false } });
   assert.deepEqual(withSetting(undefined, "card.pr", false), { card: { pr: false } });
 });
 

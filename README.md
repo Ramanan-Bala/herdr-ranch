@@ -42,7 +42,6 @@ It works with **Claude Code, Codex, OpenCode, Pi and Antigravity**, on this comp
 - **"Needs you" first.** Blocked agents pulse, move to the front of the attention queue, and are one shortcut (`⌘⌥J`) away.
 - **Session details.** Live task list, sub-agents, git state (ahead/behind, changed files, recent commits) and PR status with reviews and CI checks.
 - **Worktree workflow.** The start-agent and new-space dialogs create `git worktree`s under `~/.herdr/worktrees/<repo>/<branch>` and open a space in them, on local or remote machines.
-- **Smart tab names.** Tabs are named from the agent's session title, first prompt or branch. Your own renames always win.
 - **Usage limits.** The status bar shows each installed agent's rate-limit windows (Claude, Codex, Copilot, OpenCode Go, Antigravity), read only through each agent's own CLI.
 - **Resource manager.** Memory and CPU per space, tab and terminal, orphaned terminals, listening ports. You can end processes from here.
 - **Remote machines.** Remote spaces, folders, git and task stores work the same way as local ones.
@@ -105,12 +104,12 @@ Every mod lives in `mods/ranch-*/` and is `place: "none"`. Ranch places them onl
 | Mod | What it does |
 | --- | --- |
 | [`ranch-chrome`](mods/ranch-chrome) | Brand header (logo, space search, sidebar collapse) and the right side of the status bar: the **Resource Manager** popover (memory and CPU per terminal, orphans, ports, end processes), terminal count, ports and hosts. |
-| [`ranch-sidebar`](mods/ranch-sidebar) | The projects tree: machines → spaces → git checkouts/worktrees → session cards, with status, branch, diff and PR. Folders are kept after their last session closes. Includes drag reordering, settled-tab groups, status filters, j/k keyboard navigation, and the **tab namer** (`namer.js`), which publishes `ranch.activity`. |
+| [`ranch-sidebar`](mods/ranch-sidebar) | The projects tree: machines → spaces → git checkouts/worktrees → session cards, with status, branch, diff and PR. Folders are kept after their last session closes. Includes drag reordering, settled-tab groups, status filters, j/k keyboard navigation, and the **activity feed** (`activity.js`), which reads the task stores and publishes `ranch.activity`. Tab names are left to Herdr. |
 | [`ranch-topbar`](mods/ranch-topbar) | Current tab (icon, status, space / tab name, branch, cwd), attention pill, agent launchers, and panel toggles. The last open panel is remembered per space. Also sets the OS window title and Dock badge, and adds Ranch's command-palette entries. |
 | [`ranch-session`](mods/ranch-session) | Session Details panel: Tasks, Sub-agents, Git and PR cards. |
 | [`ranch-files`](mods/ranch-files) | Read-only file browser and the file viewer tab. A restyled clone of Herdr 0.1.15's `files` mod. Its `link.js` handles Ctrl/Cmd-clicked file paths in terminals (`link_handlers`). |
 | [`ranch-changes`](mods/ranch-changes) | Git diff viewer with history and stashes. A restyled clone of Herdr 0.1.15's `changes` mod. |
-| [`ranch-settings`](mods/ranch-settings) | All Ranch settings: top-bar agents, card and panel toggles, refresh intervals, tab naming, status-bar items, window title / Dock badge, Ctrl-click links, task-reporting health and setup per machine, and updates. |
+| [`ranch-settings`](mods/ranch-settings) | All Ranch settings: top-bar agents, card and panel toggles, refresh intervals, status-bar items, window title / Dock badge, Ctrl-click links, task-reporting health and setup per machine, and updates. |
 | [`ranch-launch`](mods/ranch-launch) | **Start agent** dialog (`⌘⌥N`): prompt, agent picker, and an optional new worktree and branch. |
 | [`ranch-newspace`](mods/ranch-newspace) | **New space** dialog: machine, folder (with a remote-aware folder browser), worktree and branch. |
 | [`ranch-usage`](mods/ranch-usage) | Usage meter for agent rate limits, with a hover panel and display preferences. Adapted from Orca's usage-limits mod. |
@@ -226,7 +225,7 @@ Things to know when writing mods (more under "Watch out" in [`RECIPE.md`](RECIPE
 ```
 layouts/          ranch.json layout + ranch.svg preview
 mods/ranch-*/     the ten Ranch mods (each with a synced lib/ copy)
-lib/              shared source for mods (git, tasks, naming, settings, sysstats, …)
+lib/              shared source for mods (git, tasks, settings, sysstats, links, …)
 adapters/         ranch-tasks: CLI, installer, per-agent hooks/plugins, updater
 bin/ranch-tasks   task-reporting entry point
 scripts/          sync-lib, check, link-dev
@@ -239,7 +238,7 @@ requirements.md   design spec
 
 ## Privacy
 
-Ranch runs `git`, `gh`, `sh`, `hc`, and, only if you enable model tab names, `claude`. It reads `~/.herdr/ranch/tasks/`. It goes on the network only through `gh`, through `git` to this repository for updates, and through each agent's own CLI for usage limits. It reads no tokens and sends no telemetry.
+Ranch runs `git`, `gh`, `sh` and `hc`. It reads `~/.herdr/ranch/tasks/`. It goes on the network only through `gh`, through `git` to this repository for updates, and through each agent's own CLI for usage limits. It reads no tokens and sends no telemetry.
 
 ## Credits and licences
 

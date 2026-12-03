@@ -4,10 +4,12 @@
 /** Shared-state key holding the user's Ranch settings (partial; merged over DEFAULTS). */
 export const SETTINGS_KEY = "ranch.settings";
 
-/** Shared-state key for which tab names Ranch set: { [tabId]: { name, source, at } }. */
+/** Shared-state key for which tab names Ranch set: { [tabId]: { name, source, at } }.
+ * Ranch no longer names tabs (Herdr does); kept only so the sidebar's activity
+ * feed can hand those tabs back to Herdr once, then clear it. */
 export const AUTONAMES_KEY = "ranch.autoNames";
 
-/** Shared-state key for remembered session names: { [sessionId]: name } (insertion = recency). */
+/** Shared-state key for session names the old tab namer remembered; cleared with AUTONAMES_KEY. */
 export const SESSIONS_KEY = "ranch.sessions";
 
 /** Shared-state key for the sidebar footer's status filter: null | "working" | "done" | "idle". */
@@ -28,13 +30,12 @@ export const DEFAULTS = Object.freeze({
   session: { tasks: true, git: true, commits: true, subagents: true },
   // What the top bar shows for the current tab, left to right (close and new-tab always show),
   // plus the attention pill and "start agent" button on the right.
-  topbar: { status: true, logo: true, space: false, marker: false, attention: true, launch: true },
+  topbar: { status: true, logo: true, space: false, attention: true, launch: true },
   // What the bottom status bar's resource strip shows, left to right.
   statusbar: { memory: true, cpu: true, terminals: true, ports: true, hosts: true },
   // Whether the agent usage bar shows in the status bar.
   usage: { show: true },
   refresh: { remoteGitSec: 15, prSec: 120 },
-  naming: { enabled: true, exitMode: "keep", followAgent: true, model: false, maxLen: 32 },
   // Ctrl/Cmd-clicked file paths in terminals: which ones open in Ranch's viewer
   // tab ("off" | "remote" | "all"). "remote" only takes clicks Herdr has no
   // opener for (terminals on another machine).
@@ -72,7 +73,7 @@ export function resolveSettings(stored) {
   return agents.length === out.agents.length ? out : { ...out, agents };
 }
 
-/** Returns a new stored object with `path` ("naming.exitMode") set to `value`. */
+/** Returns a new stored object with `path` ("links.open") set to `value`. */
 export function withSetting(stored, path, value) {
   const keys = path.split(".");
   const root = isObject(stored) ? { ...stored } : {};

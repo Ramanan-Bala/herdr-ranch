@@ -490,7 +490,6 @@ export default class RanchSettings extends View {
       this.toggle("topbar-status", "Agent status", s.topbar.status, "topbar.status"),
       this.toggle("topbar-logo", "Agent logo", s.topbar.logo, "topbar.logo"),
       this.toggle("topbar-space", "Space name before title", s.topbar.space, "topbar.space"),
-      this.toggle("topbar-marker", "Naming marker", s.topbar.marker, "topbar.marker"),
       this.toggle("topbar-attention", "Needs-you pill", s.topbar.attention, "topbar.attention"),
       this.toggle("topbar-launch", "Start agent button", s.topbar.launch, "topbar.launch"),
     ]);
@@ -522,14 +521,6 @@ export default class RanchSettings extends View {
       this.toggle("session-git", "Git status", s.session.git, "session.git"),
       this.toggle("session-commits", "Recent commits", s.session.commits, "session.commits"),
       this.toggle("session-subagents", "Subagents", s.session.subagents, "session.subagents"),
-    ]);
-  }
-
-  sectionNaming(t, s) {
-    return this.section("naming", "Tab names", [
-      this.toggle("naming-enabled", "Name tabs automatically", s.naming.enabled, "naming.enabled"),
-      this.row("naming-exit", "When the agent exits",
-        this.seg("naming-exit", s.naming.exitMode, [["keep", "Keep"], ["revert", "Revert"], ["check", "Add ✓"]], "naming.exitMode")),
     ]);
   }
 
@@ -645,7 +636,6 @@ export default class RanchSettings extends View {
         this.sectionStatus(t, s),
         this.sectionCards(t, s),
         this.sectionSession(t, s),
-        this.sectionNaming(t, s),
         this.sectionWindow(t, s),
         this.sectionSystem(t),
       ]);

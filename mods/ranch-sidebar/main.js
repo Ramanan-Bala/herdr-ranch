@@ -32,7 +32,7 @@ import { progress } from "./lib/tasks.js";
 import {
   GIT_SHARE_KEY, PR_SHARE_KEY, withGitSummary, sharedGitSummary, withPr, sharedPr, prBranchKey, prUrlKey,
 } from "./lib/share.js";
-import { TabNamer, ACTIVITY_KEY } from "./namer.js";
+import { ActivityFeed, ACTIVITY_KEY } from "./activity.js";
 
 const ICON = (name) => `mods/ranch-sidebar/${name}.svg`;
 const COLLAPSE_KEY = "collapsed";
@@ -168,9 +168,10 @@ export default class RanchSidebar extends View {
     this.prRegistryBusy = new Set();
     this.pendingRegistries = new Map(); // machineKey -> machine, drained off-render
 
-    // Smart tab names (requirements §8): agent session -> tab name, one way.
-    this.namer = new TabNamer();
-    this.namer.start(cx);
+    // Agent activity from Ranch's task stores (activity.js). Tab names are
+    // Herdr's own: it names a tab from its agent's session title.
+    this.feed = new ActivityFeed();
+    this.feed.start(cx);
 
     cx.timer.every(500, (cx) => this.drain(cx));
     cx.timer.every(5_000, (cx) => this.sweep(cx));
@@ -1376,9 +1377,9 @@ export default class RanchSidebar extends View {
     const active = c.active && !settled;
     const hovered = this.hovered === c.tabId;
     const plain = !c.primaryAgent && !c.agentIcon?.agent;
-    // Task progress from the primary agent's store (the namer's tick keeps it
+    // Task progress from the primary agent's store (the activity feed's tick keeps it
     // fresh). No tooltip: a long name scrolls on hover instead (lib/marquee.js).
-    const tasks = c.primaryAgent ? (this.namer.cachedStore(c.primaryAgent)?.tasks ?? []) : [];
+    const tasks = c.primaryAgent ? (this.feed.cachedStore(c.primaryAgent)?.tasks ?? []) : [];
     const prog = tasks.length ? progress(tasks) : null;
     const branch = this.branchOf(c);
     // Grouped under a checkout whose facts moved to the header above: the
@@ -1546,7 +1547,7 @@ export default class RanchSidebar extends View {
       list.child(div().id(id("empty")).px(8).py(8).text_size(11.5).text_color(t.dim).child("No open sessions"));
     }
     for (const c of sp.cards) {
-      const tasks = c.primaryAgent ? (this.namer.cachedStore(c.primaryAgent)?.tasks ?? []) : [];
+      const tasks = c.primaryAgent ? (this.feed.cachedStore(c.primaryAgent)?.tasks ?? []) : [];
       const prog = tasks.length ? progress(tasks) : null;
       const dur = this.settings.card.time && c.since !== null && c.since !== undefined ? formatDuration(c.since) : "";
       const sub = [c.status ? STATUS_LABEL[c.status] ?? c.status : null, dur].filter(Boolean).join(" · ");
