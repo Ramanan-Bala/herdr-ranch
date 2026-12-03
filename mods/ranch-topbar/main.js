@@ -18,9 +18,10 @@ import { readPanels } from "./state.js";
 import { VIEWER_KEY, viewerTab, isViewerTab, openViewerCommands, baseName } from "./lib/file-viewer.js";
 import { fileIcon, iconPath } from "./lib/file-icons.js";
 import { Marquee } from "./lib/marquee.js";
+import { DIGEST_KEY, DISMISSED_KEY, inboxCounts } from "./lib/inbox.js";
 
 // The right-panel stack ids this bar can toggle, in layout "panel-body".
-const PANELS = ["session", "files", "changes", "settings"];
+const PANELS = ["session", "files", "changes", "settings", "inbox"];
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -71,7 +72,7 @@ export default class RanchTopbar extends View {
         else if (c === "launch") this.launch();
         else if (c === "newspace") this.newSpace();
         else {
-          const m = /^panel[:-](session|files|changes|settings)$/.exec(c);
+          const m = /^panel[:-](session|files|changes|settings|inbox)$/.exec(c);
           if (m) this.togglePanel(m[1]);
         }
         cx.notify();
@@ -304,6 +305,20 @@ export default class RanchTopbar extends View {
               .child(String(Math.min(count, 99))));
         }
       }
+      // The Inbox counts agents waiting on you and finished ones to review.
+      if (id === "inbox") {
+        const n = inboxCounts(shared(DIGEST_KEY) ?? {}, {
+          dismissed: shared(DISMISSED_KEY) ?? {}, quietMinutes: resolveSettings(shared(SETTINGS_KEY)).inbox.quietMinutes,
+        });
+        const count = n.needs + n.review;
+        if (count > 0) {
+          return div().id("panel-inbox-wrap").relative().flex_none()
+            .child(el)
+            .child(div().id("panel-inbox-badge").absolute().top(0).right(0).size(12).rounded_full().flex()
+              .items_center().justify_center().bg(n.needs ? t.blocked : t.done).text_size(9).text_color(t.background)
+              .child(String(Math.min(count, 99))));
+        }
+      }
       return el;
     };
 
@@ -394,6 +409,7 @@ export default class RanchTopbar extends View {
         panelButton("session", `Session details ${keySuffix("1")}`, "mods/ranch-topbar/session.svg"),
         panelButton("files", `Files ${keySuffix("2")}`, "mods/ranch-files/file.svg"),
         panelButton("changes", `Changes ${keySuffix("3")}`, "mods/ranch-changes/changes.svg"),
+        panelButton("inbox", `Inbox ${keySuffix("5")}`, "mods/ranch-inbox/inbox.svg"),
         panelButton("settings", `Ranch settings ${keySuffix("4")}`, "mods/ranch-topbar/settings.svg"),
         ...w?.buttons ? [
           button("minimize", w.platform === "windows" ? svg("mods/ranch-topbar/win-min.svg").size(16) : "−", () => run("window.minimize")),

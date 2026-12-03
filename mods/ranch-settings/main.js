@@ -536,6 +536,15 @@ export default class RanchSettings extends View {
     ]);
   }
 
+  // The Inbox panel (mods/ranch-inbox).
+  sectionInbox(t, s) {
+    return this.section("inbox", "Inbox", [
+      this.row("inbox-quiet", "List quiet agents after",
+        this.seg("inbox-quiet", s.inbox.quietMinutes, [[0, "Never"], [5, "5 min"], [10, "10 min"], [20, "20 min"]], "inbox.quietMinutes"),
+        { hint: "A working agent that reported nothing (status, tasks, hooks) for this long" }),
+    ]);
+  }
+
   // Task reporting, Ranch updates and tool health, each one line; details only
   // when something needs the person.
   sectionSystem(t) {
@@ -637,6 +646,7 @@ export default class RanchSettings extends View {
         this.sectionCards(t, s),
         this.sectionSession(t, s),
         this.sectionWindow(t, s),
+        this.sectionInbox(t, s),
         this.sectionSystem(t),
       ]);
   }

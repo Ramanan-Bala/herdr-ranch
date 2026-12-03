@@ -8,6 +8,7 @@
     { "title": "Toggle Session details", "command": "ranch-topbar.panel-session", "group": "Ranch", "words": "panel tasks git pr" },
     { "title": "Toggle Files", "command": "ranch-topbar.panel-files", "group": "Ranch", "words": "panel browser tree" },
     { "title": "Toggle Changes", "command": "ranch-topbar.panel-changes", "group": "Ranch", "words": "panel diff git stage commit" },
+    { "title": "Toggle Inbox", "command": "ranch-topbar.panel-inbox", "group": "Ranch", "words": "panel blocked done review quiet recent sessions resume" },
     { "title": "Ranch settings", "command": "ranch-topbar.panel-settings", "group": "Ranch", "words": "panel preferences options" }
   ]
 }

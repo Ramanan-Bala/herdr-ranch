@@ -43,6 +43,8 @@ export const DEFAULTS = Object.freeze({
   // The OS window: title follows the current tab; the macOS Dock badge counts
   // agents that need you.
   window: { title: true, badge: true },
+  // The Inbox: a working agent with nothing reported for this long is listed as quiet (0: never).
+  inbox: { quietMinutes: 10 },
 });
 
 const LINK_OPEN = ["off", "remote", "all"];

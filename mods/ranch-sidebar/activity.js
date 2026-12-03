@@ -3,7 +3,8 @@
 // shared("ranch.activity"), for tabs where Herdr shows no status, and while
 // sub-agents still work after their parent stopped. The attention queue, the
 // cards' status and the top bar read it; the cards' task progress reads the
-// cached stores. It never renames tabs: Herdr names them itself (0.1.16+), and
+// cached stores. It also publishes the agents' digest (lib/inbox.js) for the
+// Inbox, pane headers, toast and board, and remembers sessions that ended. It never renames tabs: Herdr names them itself (0.1.16+), and
 // the tabs Ranch named before are handed back once (releaseAutoNames).
 import {
   spaces, agents, panes, terminals, machines, shared, setShared, run, exec, readTextFile, home, watchFolder,
@@ -13,6 +14,7 @@ import { AUTONAMES_KEY, SESSIONS_KEY, TASKS_DIR } from "./lib/settings.js";
 import { subagentsWorking } from "./lib/format.js";
 import { homeCache } from "./lib/home.js";
 import { pickTabAgent, releaseAutoNames } from "./activity-model.js";
+import { DIGEST_KEY, RECENT_KEY, digestEntry, endedSessions, pushRecent } from "./lib/inbox.js";
 
 /** Store re-read cadence without a working folder watch (every tick). */
 const STORE_TTL = 2000;
@@ -147,6 +149,41 @@ export class ActivityFeed {
     }
     if (!this.current(gen)) return;
     if (JSON.stringify(activity) !== JSON.stringify(shared(ACTIVITY_KEY) ?? {})) setShared(ACTIVITY_KEY, activity);
+    await this.publishDigest(gen, agentsNow, panesNow, activity);
+  }
+
+  /**
+   * Every agent's digest entry (lib/inbox.js), and the sessions that ended
+   * since the last pass, kept in RECENT_KEY. An agent counts as ended only
+   * when its machine's layout is ready (a loading or offline machine lists no
+   * agents), and never on the first pass (the saved digest may predate a restart).
+   */
+  async publishDigest(gen, agentsNow, panesNow, activity) {
+    const spaceList = spaces();
+    const spaceById = new Map(spaceList.map((sp) => [sp.id, sp]));
+    const digest = {};
+    for (const agent of agentsNow) {
+      try {
+        const space = spaceById.get(agent.space) ?? null;
+        const store = await this.loadStore(agent.address, space?.machine ?? null, agent.app);
+        if (!this.current(gen)) return;
+        const pane = panesNow.find((p) => p.pane === agent.pane) ?? null;
+        digest[agent.address] = digestEntry({ agent, store, pane, space, activity: activity[agent.tab] });
+      } catch (err) {
+        this.logOnce(err);
+      }
+    }
+    if (!this.current(gen)) return;
+    // Only machines whose layout is ready can say an agent is gone.
+    const ready = new Set(machines().filter((m) => m.layout === "ready").map((m) => m.name ?? null));
+    const before = {}, waiting = {};
+    for (const [k, d] of Object.entries(this.lastDigest ?? {})) (ready.has(d.machine ?? null) ? before : waiting)[k] = d;
+    if (this.lastDigest) {
+      const ended = endedSessions(before, digest);
+      if (ended.length) setShared(RECENT_KEY, pushRecent(shared(RECENT_KEY), ended));
+    }
+    this.lastDigest = { ...waiting, ...digest };
+    if (JSON.stringify(digest) !== JSON.stringify(shared(DIGEST_KEY) ?? {})) setShared(DIGEST_KEY, digest);
   }
 
   /** Hands tabs Ranch named back to Herdr, once (activity-model.js releaseAutoNames). */

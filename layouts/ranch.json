@@ -275,6 +275,13 @@
                           "content": {
                             "mod": "ranch-settings"
                           }
+                        },
+                        {
+                          "id": "inbox",
+                          "type": "block",
+                          "content": {
+                            "mod": "ranch-inbox"
+                          }
                         }
                       ]
                     }
