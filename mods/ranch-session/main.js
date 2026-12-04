@@ -18,6 +18,7 @@ import {
   shared,
   setShared,
   layout,
+  openOverlay,
   window as appWindow,
 } from "herdr";
 import { isViewerTab } from "./lib/file-viewer.js";
@@ -85,7 +86,7 @@ import {
 } from "./model.js";
 import { homeCache } from "./lib/home.js";
 import { EdgeGrip } from "./lib/edge-grip.js";
-import { blockShown, PanelVisibility } from "./lib/panels.js";
+import { blockShown, PanelVisibility, windowShown } from "./lib/panels.js";
 
 const MAX_FILES = 20;
 
@@ -159,7 +160,7 @@ export default class RanchSession extends View {
     // Closed (or another panel on top): task stores still load (the top bar's
     // task count comes from here), but git, gh and adapter checks wait until
     // the panel is shown again (lib/panels.js).
-    this.vis = new PanelVisibility(() => blockShown(layout(), { id: "session", mod: "ranch-session" }));
+    this.vis = new PanelVisibility(() => windowShown(appWindow()) && blockShown(layout(), { id: "session", mod: "ranch-session" }));
     cx.timer.every(1000, (cx) => this.pump(cx));
     // Keep sub-agent activity statuses (store-based) fresh on screen.
     cx.timer.every(3000, (cx) => {
@@ -1467,6 +1468,13 @@ export default class RanchSession extends View {
       if (pr.behind) pills.push(this.pill(t, "Behind base", "blocked"));
       if (pills.length) card.child(h_flex().gap(4).flex_wrap().children(pills));
 
+      // Merged from a linked worktree: it can go (Herdr's Remove worktree dialog asks first).
+      if (pr.state === "merged" && sum?.linked && s.space) {
+        card.child(h_flex().id("pr-cleanup").gap(6).items_center()
+          .child(div().flex_1().min_w(0).text_size(11.5).text_color(t.muted).child("Merged. This worktree's work is in."))
+          .child(this.smallDim(t, "pr-cleanup-go", "Clean up worktree…",
+            () => openOverlay({ mod: "worktree", kind: "dialog", props: { space: s.space.id, action: "remove" } }))));
+      }
       if (pr.approvedBy?.length) {
         card.child(div().text_size(11).text_color(t.done).child(`Approved by ${pr.approvedBy.join(", ")}`));
       }

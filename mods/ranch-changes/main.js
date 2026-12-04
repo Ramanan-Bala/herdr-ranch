@@ -5,7 +5,7 @@
 // branch picker (props().branches), each as a separate copy.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list } from "gpui-base";
-import { spaces, panes, focused, exec, watchFolder, theme, settings, home, run, props, openOverlay, closeOverlay, shared, setShared, layout } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, theme, settings, home, run, props, openOverlay, closeOverlay, shared, setShared, layout, window } from "herdr";
 import {
   headerLabel, requestGate, STATUS_ARGS, parseStatusV2, parseBranches, STASH_FORMAT,
   parseStashList, commitPlan, branchNameError, fileActions, actionArgs,
@@ -13,9 +13,9 @@ import {
 import { parseNumstatZ } from "./lib/git.js";
 import { openMenu, renderMenu, runAction, menuKey, normalizeItems } from "./lib/popup-menu.js";
 import { EdgeGrip } from "./lib/edge-grip.js";
-import { VIEWER_KEY, stableLocation, viewerRequest } from "./lib/file-viewer.js";
+import { VIEWER_KEY, stableLocation, viewerRequest, withDragPath } from "./lib/file-viewer.js";
 import { diffRows, diffWidth, hunkLines } from "./lib/diff.js";
-import { blockShown, PanelVisibility } from "./lib/panels.js";
+import { blockShown, PanelVisibility, windowShown, windowFocused, ScanPacer } from "./lib/panels.js";
 import { loadHistory, renderHistory, restoreHistory } from "./history.js";
 import { renderStashes, pickStash } from "./stashes.js";
 
@@ -93,15 +93,28 @@ export default class Changes extends View {
 
     // Closed (or another panel on top): no git reads; the first render after
     // it is shown again catches up at once (lib/panels.js).
-    this.vis = new PanelVisibility(() => blockShown(layout(), { id: "changes", mod: "ranch-changes" }));
+    this.pacer = new ScanPacer();
+    this.vis = new PanelVisibility(() => windowShown(window()) && blockShown(layout(), { id: "changes", mod: "ranch-changes" }));
     this.refreshIfShown(cx);
     // Every 10 s; every 60 s while a local folder watch is working (it
     // refreshes on change, so the timer is only a safety net).
     this.lastRead = 0;
     cx.timer.every(10000, (cx) => {
-      if (this.watched && !this.on && Date.now() - this.lastRead < 60000) return;
-      this.refreshIfShown(cx);
+      const now = Date.now();
+      if (this.pacer.takeDue(now)) { this.autoRefresh(cx); return; }
+      if (this.watched && !this.on && now - this.lastRead < 60000) return;
+      if (this.pacer.pollReady(now)) this.autoRefresh(cx);
     });
+  }
+
+  /**
+   * A folder change or the safety-net timer (never a click): skipped while the
+   * window isn't focused, caught up on refocus as for a hidden panel; paced
+   * after slow scans (lib/panels.js ScanPacer, as Herdr 0.1.18's panels do).
+   */
+  autoRefresh(cx) {
+    if (!windowFocused(window())) { this.vis.skip(); return; }
+    this.refreshIfShown(cx);
   }
 
   /** refresh() while the panel is on screen; otherwise remember it for the next show. */
@@ -232,7 +245,7 @@ export default class Changes extends View {
       try {
         while (this.watched === root) {
           await watchFolder(root);
-          if (this.watched === root) this.refreshIfShown(cx);
+          if (this.watched === root && this.pacer.watchReady()) this.autoRefresh(cx);
         }
       } catch { this.watched = null; }
     });
@@ -262,6 +275,7 @@ export default class Changes extends View {
     const token = plan.token;
     this.loading = token;
     this.lastRead = Date.now();
+    this.pacer.started();
     cx.spawn(async (cx) => {
       try {
         const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on });
@@ -311,6 +325,7 @@ export default class Changes extends View {
       finally {
         // Only the latest token applies results and clears loading; an older
         // completion must not touch a newer request's state.
+        this.pacer.finished();
         const { apply, restart } = this.gate.settle(token, key());
         if (apply) this.loading = 0;
         if (restart) this.refresh(cx);
@@ -717,7 +732,9 @@ export default class Changes extends View {
     const { group, entry } = row, id = `${group}:${entry.path}`, actions = fileActions(group);
     const parts = entry.path.split("/"), name = parts.pop();
     const show = this.hovered === id || this.selected === id;
-    return h_flex().id(`change-${id}`).h(28).flex_none().px(8).gap(8).items_center().rounded(7).cursor_pointer()
+    // Drag a changed file onto a terminal to type its path (not a deleted one).
+    const dragAbs = this.root && !String(entry.status).includes("D") ? `${this.root}/${entry.path}` : null;
+    return withDragPath(h_flex().id(`change-${id}`), dragAbs, this.on).h(28).flex_none().px(8).gap(8).items_center().rounded(7).cursor_pointer()
       .when(this.selected === id, (e) => e.bg(t.selected))
       .hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => this.pickChange(group, entry.path, cx))

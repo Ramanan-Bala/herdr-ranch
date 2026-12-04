@@ -252,6 +252,8 @@ All three adapters ship in v1. Each one also fills `session` (§7.3) for smart t
 
 ## 8. Smart tab names
 
+> **Superseded (December 2026).** Herdr 0.1.16+ names tabs itself from the agent's session title and the running program, so Ranch's tab namer was removed. The task stores still carry the session (§7.3) for the Session panel and the activity feed. The rest of this section is kept for history.
+
 **The AI owns tab names.** Tabs name themselves after what the agent's session is doing and update as the session starts, gets renamed and ends. The user can still rename a tab in Herdr; that name is kept as an override and **never overwritten**, but it stays in Herdr only (R-TN-11).
 
 ### 8.1 Ownership: who owns a tab's name

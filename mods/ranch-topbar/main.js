@@ -8,17 +8,20 @@ import {
   spaces, panes, agents, run, openOverlay, theme, window, shared, layout,
   settings, knownAgents, nextCommand, setShared,
 } from "herdr";
-import { AUTONAMES_KEY, SETTINGS_KEY, resolveSettings } from "./lib/settings.js";
+import { SETTINGS_KEY, resolveSettings } from "./lib/settings.js";
 import { KNOWN_KEY, KNOWN_EVERY_MS, KNOWN_ON_SETTINGS_MS, refreshKnownAgents } from "./lib/known-agents.js";
-import { ownership } from "./lib/naming.js";
-import { effectiveStatus, attentionQueue, closeNeedsConfirm, closeConfirmProps } from "./lib/format.js";
+import { effectiveStatus, attentionQueue, closeNeedsConfirm, closeConfirmProps, windowTitle, badgeText } from "./lib/format.js";
+// Newer Herdr functions (setWindowTitle, setBadge: 0.1.16) are read off the
+// namespace so an older Herdr still loads the bar and simply goes without them.
+import * as herdrApi from "herdr";
 import { readPanels } from "./state.js";
 import { VIEWER_KEY, viewerTab, isViewerTab, openViewerCommands, baseName } from "./lib/file-viewer.js";
 import { fileIcon, iconPath } from "./lib/file-icons.js";
 import { Marquee } from "./lib/marquee.js";
+import { DIGEST_KEY, DISMISSED_KEY, inboxCounts } from "./lib/inbox.js";
 
 // The right-panel stack ids this bar can toggle, in layout "panel-body".
-const PANELS = ["session", "files", "changes", "settings"];
+const PANELS = ["session", "files", "changes", "settings", "inbox"];
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -63,10 +66,16 @@ export default class RanchTopbar extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
-        if (c === "attention:next") this.attentionNext();
+        // keys.json uses "panel:files"; the command palette (mod.json "palette")
+        // uses the argument-free spellings "panel-files", "attention-next".
+        if (c === "attention:next" || c === "attention-next") this.attentionNext();
         else if (c === "launch") this.launch();
+        else if (c === "newspace") this.newSpace();
+        else if (c === "board") run("layout.switch", { name: shared("layout") === "ranch-board" ? "ranch" : "ranch-board" });
+        else if (c === "rules") this.openRules();
+        else if (c === "compare") openOverlay({ mod: "ranch-compare", kind: "window", key: "ranch-compare", width: 720, height: 460 });
         else {
-          const m = /^panel:(session|files|changes|settings)$/.exec(c);
+          const m = /^panel[:-](session|files|changes|settings|inbox)$/.exec(c);
           if (m) this.togglePanel(m[1]);
         }
         cx.notify();
@@ -96,9 +105,48 @@ export default class RanchTopbar extends View {
   launch() {
     const activeSpace = spaces().find(p => p.active);
     openOverlay({
-      mod: "ranch-launch", kind: "dialog", width: 520, height: 256,
+      mod: "ranch-launch", kind: "dialog", width: 560, height: 380,
       props: { space: activeSpace?.id },
     });
+  }
+
+  // The agent rules editor (ranch-rules) for the active space's folder, as a tab.
+  openRules() {
+    const active = spaces().find(p => p.active);
+    run("tab.new", { space: active?.id, mod: "ranch-rules", name: "Agent rules", props: { machine: active?.machine ?? null } });
+  }
+
+  // The New space dialog (ranch-newspace), prefilled from the active space as
+  // the sidebar's New space buttons do.
+  newSpace() {
+    const active = spaces().find(p => p.active);
+    openOverlay({
+      mod: "ranch-newspace", kind: "dialog", width: 560,
+      props: { machine: active?.machine ?? null, folder: active?.folder ?? null },
+    });
+  }
+
+  // The OS window title and the macOS Dock badge (Ranch settings › Window).
+  // Each is sent only when its text changes; turning a setting off hands the
+  // title back to Herdr and clears the badge once.
+  syncWindow(title, badge) {
+    const set = resolveSettings(shared(SETTINGS_KEY)).window;
+    const wantTitle = set.title ? title : null;
+    const wantBadge = set.badge ? badge : null;
+    if (wantTitle !== this.sentTitle && typeof herdrApi.setWindowTitle === "function") {
+      this.sentTitle = wantTitle;
+      try { herdrApi.setWindowTitle(wantTitle); } catch {}
+    }
+    if (wantBadge !== this.sentBadge && typeof herdrApi.setBadge === "function") {
+      this.sentBadge = wantBadge;
+      try { herdrApi.setBadge(wantBadge); } catch {}
+    }
+  }
+
+  // Another layout takes over: give Herdr its own title back and clear the badge.
+  async close() {
+    try { if (this.sentTitle) herdrApi.setWindowTitle?.(null); } catch {}
+    try { if (this.sentBadge) herdrApi.setBadge?.(null); } catch {}
   }
 
   // Shared by the toggle buttons and the panel:* key commands.
@@ -219,6 +267,12 @@ export default class RanchTopbar extends View {
     const queue = attentionQueue(spaces(), shared("ranch.activity") ?? {}, Date.now());
     const blockedCount = queue.filter(e => e.status === "blocked").length;
     const doneCount = queue.length - blockedCount;
+    {
+      const titleTab = activeTab;
+      const titlePanes = titleTab ? paneList.filter(p => p.tab === titleTab.id) : [];
+      const titleProgram = (titlePanes.find(p => p.program?.agent) ?? titlePanes.find(p => p.focused) ?? titlePanes[0])?.program?.name;
+      this.syncWindow(windowTitle(titleTab, space, titleProgram), badgeText(blockedCount));
+    }
     const attentionPill = show.attention && queue.length ? (() => {
       // The tooltip names the tab a click would actually go to.
       const entry = this.attentionTarget(queue, spaces());
@@ -260,11 +314,25 @@ export default class RanchTopbar extends View {
               .child(String(Math.min(count, 99))));
         }
       }
+      // The Inbox counts agents waiting on you and finished ones to review.
+      if (id === "inbox") {
+        const n = inboxCounts(shared(DIGEST_KEY) ?? {}, {
+          dismissed: shared(DISMISSED_KEY) ?? {}, quietMinutes: resolveSettings(shared(SETTINGS_KEY)).inbox.quietMinutes,
+        });
+        const count = n.needs + n.review;
+        if (count > 0) {
+          return div().id("panel-inbox-wrap").relative().flex_none()
+            .child(el)
+            .child(div().id("panel-inbox-badge").absolute().top(0).right(0).size(12).rounded_full().flex()
+              .items_center().justify_center().bg(n.needs ? t.blocked : t.done).text_size(9).text_color(t.background)
+              .child(String(Math.min(count, 99))));
+        }
+      }
       return el;
     };
 
     // The current tab, inline on the bar (no pill), in order: status, agent logo,
-    // [space /] title, [auto/lock marker], close. Repo, worktree and branch live
+    // [space /] title, close. Repo, worktree and branch live
     // in the bottom status bar. Optional parts follow Ranch settings (topbar.*).
     const left = tab && (() => {
       // The pane this tab shows: the agent's pane, else the focused/first pane.
@@ -273,7 +341,6 @@ export default class RanchTopbar extends View {
       const program = pane?.program;
       const unnamed = /^tb\d+$/.test(tab.name) || (!tab.named && /^\d+$/.test(tab.name));
       const name = unnamed ? program?.name ?? "Terminal" : tab.name;
-      const auto = shared(AUTONAMES_KEY)?.[tab.id];
       const close = (_e, cx) => {
         cx.stop_propagation();
         const busy = closeNeedsConfirm({ tabId: tab.id, tab, agents: agents(), panes: panes(), activity: shared("ranch.activity")?.[tab.id], now: Date.now() });
@@ -314,10 +381,6 @@ export default class RanchTopbar extends View {
           .child(div().text_color(t.dim).flex_none().child("/")))
         .child(this.marquee.render(mqKey, name, el => el.max_w(320).min_w(0),
           el => el.text_color(viewing ? t.muted : t.foreground).when(!viewing, e => e.font_semibold())))
-        .when(show.marker && tab.named && ownership(tab, auto) === "auto", el => el.child(div().id(`auto-${tab.id}`).text_size(10).text_color(t.dim).flex_none()
-          .child("auto")))
-        .when(show.marker && tab.named && ownership(tab, auto) === "locked", el => el.child(div().id(`lock-${tab.id}`).text_size(10).text_color(t.dim).flex_none()
-          .child("✎")))
         .child(tabClose(`close-${tab.id}`, close));
     })();
 
@@ -355,6 +418,7 @@ export default class RanchTopbar extends View {
         panelButton("session", `Session details ${keySuffix("1")}`, "mods/ranch-topbar/session.svg"),
         panelButton("files", `Files ${keySuffix("2")}`, "mods/ranch-files/file.svg"),
         panelButton("changes", `Changes ${keySuffix("3")}`, "mods/ranch-changes/changes.svg"),
+        panelButton("inbox", `Inbox ${keySuffix("5")}`, "mods/ranch-inbox/inbox.svg"),
         panelButton("settings", `Ranch settings ${keySuffix("4")}`, "mods/ranch-topbar/settings.svg"),
         ...w?.buttons ? [
           button("minimize", w.platform === "windows" ? svg("mods/ranch-topbar/win-min.svg").size(16) : "−", () => run("window.minimize")),

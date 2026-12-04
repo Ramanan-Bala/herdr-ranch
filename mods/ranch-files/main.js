@@ -14,8 +14,8 @@ import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, setting
 import { EdgeGrip } from "./lib/edge-grip.js";
 import { openMenu, renderMenu, runAction, menuKey, nextIndex } from "./lib/popup-menu.js";
 import { fileIcon, folderIcon, iconPath, languageFor } from "./lib/file-icons.js";
-import { VIEWER_KEY, viewerRequest, stableLocation, isViewerTab } from "./lib/file-viewer.js";
-import { blockShown, PanelVisibility } from "./lib/panels.js";
+import { VIEWER_KEY, viewerRequest, stableLocation, isViewerTab, withDragPath } from "./lib/file-viewer.js";
+import { blockShown, PanelVisibility, windowShown, windowFocused, ScanPacer } from "./lib/panels.js";
 import { diffRows, diffWidth, diffStats, hunkLines, addedLines, diffArgs } from "./lib/diff.js";
 import { treeMarks, viewerBreadcrumbs, parentPath, previewText, lineCount } from "./view-model.js";
 
@@ -90,15 +90,28 @@ export default class Files extends View {
     this.reqNonce = shared(REQUEST_KEY)?.nonce ?? null;
     // Closed (or another panel on top): no listing or git reads; the first
     // render after it is shown again catches up at once (lib/panels.js).
-    this.vis = new PanelVisibility(() => blockShown(layout(), { id: "files", mod: "ranch-files" }));
+    this.pacer = new ScanPacer();
+    this.vis = new PanelVisibility(() => windowShown(window()) && blockShown(layout(), { id: "files", mod: "ranch-files" }));
     this.refreshIfShown(cx);
     // Every 10 s; every 60 s while a local folder watch is working (it
     // refreshes on change, so the timer is only a safety net).
     this.lastRead = 0;
-    cx.timer.every(10000, cx => {
-      if (this.watched && !this.on && Date.now() - this.lastRead < 60000) return;
-      this.refreshIfShown(cx);
+    cx.timer.every(10000, (cx) => {
+      const now = Date.now();
+      if (this.pacer.takeDue(now)) { this.autoRefresh(cx); return; }
+      if (this.watched && !this.on && now - this.lastRead < 60000) return;
+      if (this.pacer.pollReady(now)) this.autoRefresh(cx);
     });
+  }
+
+  /**
+   * A folder change or the safety-net timer (never a click): skipped while the
+   * window isn't focused, caught up on refocus as for a hidden panel; paced
+   * after slow scans (lib/panels.js ScanPacer, as Herdr 0.1.18's panels do).
+   */
+  autoRefresh(cx) {
+    if (!windowFocused(window())) { this.vis.skip(); return; }
+    this.refreshIfShown(cx);
   }
 
   /** refresh() while the panel is on screen; otherwise remember it for the next show. */
@@ -257,7 +270,7 @@ export default class Files extends View {
     this.watched = root;
     const context = this.context;
     cx.spawn(async cx => {
-      try { while (this.context === context) { await watchFolder(root); if (this.current(context)) this.refreshIfShown(cx); } }
+      try { while (this.context === context) { await watchFolder(root); if (this.current(context) && this.pacer.watchReady()) this.autoRefresh(cx); } }
       catch { if (this.context === context) this.watched = null; }
     });
   }
@@ -289,6 +302,7 @@ export default class Files extends View {
     const context = this.context;
     this.loading = true;
     this.lastRead = Date.now();
+    this.pacer.started();
     this.limited = false;
     cx.spawn(async cx => {
       try {
@@ -311,7 +325,7 @@ export default class Files extends View {
         this.marks = marks; this.treeMarks = treeMarks(marks, cwd);
         this.error = null; this.watch(cwd, cx);
       } catch (e) { if (this.current(context)) this.error = String(e); }
-      finally { if (this.context === context) this.loading = false; cx.notify(); }
+      finally { this.pacer.finished(); if (this.context === context) this.loading = false; cx.notify(); }
     });
   }
 
@@ -447,7 +461,8 @@ export default class Files extends View {
       const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.treeMarks.files.get(path);
       const icon = entry.dir ? folderIcon(entry.name, open) : fileIcon(entry.name);
       const folderMark = entry.dir ? this.treeMarks.folders.get(path) : null;
-      out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer()
+      // Drag a row onto a terminal to type its path there.
+      out.push(withDragPath(h_flex().id(`file-${path}`), this.root ? `${this.root}/${path}` : null, this.on).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer()
         .when(!entry.dir && viewing === path, el => el.bg(t.selected)).hover(s => s.bg(t.hover))
         .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.openFile(path, cx))
         .on_mouse_down("right", (_e, cx) => this.openRowMenu(entry, path, cx))

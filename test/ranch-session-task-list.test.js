@@ -23,6 +23,8 @@ export const terminals = () => [];
 export const focused = () => null;
 export const theme = () => new Proxy({}, { get: () => "#fff" });
 export const run = () => {};
+export const hc = () => Promise.resolve({ code: 1, stdout: "", stderr: "" });
+export const openOverlay = () => "o1";
 export const shared = () => undefined;
 export const setShared = () => {};
 export const layout = () => null;

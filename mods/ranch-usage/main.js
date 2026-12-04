@@ -17,7 +17,9 @@ import { parseSession, sessionOnBar, sessionView } from "./usage/session.js";
 import { sessionUsageSupport } from "./usage/session-support.js";
 import { nextState } from "./usage/state.js";
 import { UNREPORTED } from "./usage/unreported.js";
+import * as herdrApi from "herdr";
 import { SETTINGS_KEY, resolveSettings } from "./lib/settings.js";
+import { windowShown, readLayoutOptions } from "./lib/panels.js";
 
 const MOD = "ranch-usage";
 const KEY_STATE = "ranch-usage.state";
@@ -90,6 +92,9 @@ export default class UsageLimits extends View {
     // Usage bar turned off in Ranch settings: nothing shows these numbers, so
     // no CLI runs; the next tick after it is turned back on fetches what's due.
     if (!resolveSettings(shared(SETTINGS_KEY)).usage.show) return;
+    // Window hidden, or the whole status bar turned off in Settings › Look:
+    // skip; the first tick after it shows again fetches what's due.
+    if (!force && (!windowShown(window()) || readLayoutOptions(herdrApi.layoutOptions).status_bar === false)) return;
     const st = states();
     for (const p of PROVIDERS) {
       const every = st[p.id]?.installed === false ? MISSING_EVERY : FETCH_EVERY;

@@ -36,6 +36,8 @@ export const terminals = () => [];
 export const focused = () => null;
 export const theme = () => new Proxy({}, { get: () => "#fff" });
 export const run = () => {};
+export const hc = () => Promise.resolve({ code: 1, stdout: "", stderr: "" });
+export const openOverlay = () => "o1";
 export const shared = (k) => (H.store ? H.store[k] : undefined);
 export const setShared = (k, v) => { if (H.store) H.store[k] = v; };
 export const layout = () => null;

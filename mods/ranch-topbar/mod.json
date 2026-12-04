@@ -1,1 +1,17 @@
-{ "place": "none", "title": "Ranch top bar" }
+{
+  "place": "none",
+  "title": "Ranch top bar",
+  "palette": [
+    { "title": "Start agent…", "command": "ranch-topbar.launch", "group": "Ranch", "words": "new agent launch claude codex worktree" },
+    { "title": "New space…", "command": "ranch-topbar.newspace", "group": "Ranch", "words": "folder worktree branch machine" },
+    { "title": "Next agent that needs you", "command": "ranch-topbar.attention-next", "group": "Ranch", "words": "blocked done attention jump" },
+    { "title": "Toggle Session details", "command": "ranch-topbar.panel-session", "group": "Ranch", "words": "panel tasks git pr" },
+    { "title": "Toggle Files", "command": "ranch-topbar.panel-files", "group": "Ranch", "words": "panel browser tree" },
+    { "title": "Toggle Changes", "command": "ranch-topbar.panel-changes", "group": "Ranch", "words": "panel diff git stage commit" },
+    { "title": "Toggle Inbox", "command": "ranch-topbar.panel-inbox", "group": "Ranch", "words": "panel blocked done review quiet recent sessions resume" },
+    { "title": "Ranch settings", "command": "ranch-topbar.panel-settings", "group": "Ranch", "words": "panel preferences options" },
+    { "title": "Agent rules…", "command": "ranch-topbar.rules", "group": "Ranch", "words": "AGENTS.md CLAUDE.md instructions edit" },
+    { "title": "Compare agents", "command": "ranch-topbar.compare", "group": "Ranch", "words": "best of several worktrees diff" },
+    { "title": "Agent board / Ranch layout", "command": "ranch-topbar.board", "group": "Ranch", "words": "kanban columns layout switch needs working done idle" }
+  ]
+}

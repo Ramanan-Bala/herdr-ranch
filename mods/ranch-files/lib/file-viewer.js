@@ -71,3 +71,16 @@ export function stableLocation(computed, pane, last) {
   last.set(space, computed);
   return computed;
 }
+
+/**
+ * Makes a row a file/folder drag source for terminals (Herdr 0.1.16+
+ * `drag_paths`): dropping it types the quoted path there. An older Herdr
+ * without the method gets the row unchanged.
+ * @param {any} el  a gpui-kit element with an `.id(...)`
+ * @param {string|null} abs  absolute path, or null for no drag
+ * @param {string|null} on  the path's machine (null: this computer)
+ */
+export function withDragPath(el, abs, on) {
+  if (!abs || typeof el?.drag_paths !== "function") return el;
+  return el.drag_paths([abs], { on: on ?? null });
+}

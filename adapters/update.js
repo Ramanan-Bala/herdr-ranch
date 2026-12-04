@@ -112,7 +112,7 @@ export function checkUpdate() {
 /** Sorted forward-slash relative paths Ranch owns under a source checkout. */
 export function managedFiles(srcRoot) {
   const rels = [];
-  for (const rel of ["layouts/ranch.json", "layouts/ranch.svg"]) {
+  for (const rel of ["layouts/ranch.json", "layouts/ranch.svg", "layouts/ranch-board.json", "layouts/ranch-board.svg"]) {
     try {
       if (statSync(join(srcRoot, rel)).isFile()) rels.push(rel);
     } catch {}

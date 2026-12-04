@@ -16,6 +16,7 @@ import {
   reopenIndex, stableFolderOrder, moveKey, normalizeFolderNames,
 } from "./model.js";
 import { isViewerTab } from "./lib/file-viewer.js";
+import { windowShown } from "./lib/panels.js";
 import { parseWorktrees } from "./lib/newspace.js";
 import { STATUS_LABEL, formatDuration, truncateMiddle, effectiveStatus, mostUrgent, closeNeedsConfirm, closeConfirmProps } from "./lib/format.js";
 import {
@@ -31,7 +32,7 @@ import { progress } from "./lib/tasks.js";
 import {
   GIT_SHARE_KEY, PR_SHARE_KEY, withGitSummary, sharedGitSummary, withPr, sharedPr, prBranchKey, prUrlKey,
 } from "./lib/share.js";
-import { TabNamer, ACTIVITY_KEY } from "./namer.js";
+import { ActivityFeed, ACTIVITY_KEY } from "./activity.js";
 
 const ICON = (name) => `mods/ranch-sidebar/${name}.svg`;
 const COLLAPSE_KEY = "collapsed";
@@ -167,9 +168,10 @@ export default class RanchSidebar extends View {
     this.prRegistryBusy = new Set();
     this.pendingRegistries = new Map(); // machineKey -> machine, drained off-render
 
-    // Smart tab names (requirements §8): agent session -> tab name, one way.
-    this.namer = new TabNamer();
-    this.namer.start(cx);
+    // Agent activity from Ranch's task stores (activity.js). Tab names are
+    // Herdr's own: it names a tab from its agent's session title.
+    this.feed = new ActivityFeed();
+    this.feed.start(cx);
 
     cx.timer.every(500, (cx) => this.drain(cx));
     cx.timer.every(5_000, (cx) => this.sweep(cx));
@@ -479,6 +481,9 @@ export default class RanchSidebar extends View {
   }
 
   sweep(cx) {
+    // Re-reads wait while the window is hidden (lib/panels.js); cleanup still
+    // runs, and the first sweep after it shows again catches up.
+    const live = windowShown(window());
     const now = Date.now();
     const s = resolveSettings(shared(SETTINGS_KEY));
     const remoteMs = Math.max(5_000, s.refresh.remoteGitSec * 1000);
@@ -501,7 +506,7 @@ export default class RanchSidebar extends View {
       const top = key.slice(i + 1);
       // Watched locally: changes refresh it at once; the sweep is a safety net.
       const every = machine ? remoteMs : this.repoWatch.healthy(top) ? WATCHED_REREAD_MS : 30_000;
-      if (now - entry.at > every) this.refreshRepo(machine, top, cx);
+      if (live && now - entry.at > every) this.refreshRepo(machine, top, cx);
     }
     for (const folder of this.wtWatch.wanted()) {
       if (!this.wantedScans.has(keptKey(null, folder))) this.wtWatch.remove(folder);
@@ -516,7 +521,7 @@ export default class RanchSidebar extends View {
       const folder = key.slice(i + 1);
       // A healthy .git watch rescans on `git worktree` changes at once.
       const every = machine ? remoteMs : this.wtWatch.healthy(folder) ? WATCHED_REREAD_MS : 30_000;
-      if (now - entry.at > every) this.refreshScan(machine, folder, cx);
+      if (live && now - entry.at > every) this.refreshScan(machine, folder, cx);
     }
     for (const key of [...this.pendingScans.keys()]) {
       if (!this.wantedScans.has(key)) this.pendingScans.delete(key);
@@ -974,7 +979,7 @@ export default class RanchSidebar extends View {
       .on_click((_e, cx) => {
         cx.stop_propagation();
         run("space.select", { id: space });
-        openOverlay({ mod: "ranch-launch", kind: "dialog", width: 520, height: 256, props: { space } });
+        openOverlay({ mod: "ranch-launch", kind: "dialog", width: 560, height: 380, props: { space } });
       })
       .child(svg(ICON("sparkle")).size(11));
   }
@@ -1120,7 +1125,7 @@ export default class RanchSidebar extends View {
           // (herdr.d.ts), so the dialog's fallback to the active space picks
           // the one this just opened.
           this.reopenDormant(e);
-          openOverlay({ mod: "ranch-launch", kind: "dialog", width: 520, height: 256 });
+          openOverlay({ mod: "ranch-launch", kind: "dialog", width: 560, height: 380 });
         })))
       .when(!hovered && !hasLive && !renaming, (el) => el.child(div().flex_none().text_size(10.5).text_color(t.dim)
         .child("No sessions")))
@@ -1173,7 +1178,7 @@ export default class RanchSidebar extends View {
         .child(iconBtn("plus", "plus", "New terminal here", open))
         .child(iconBtn("spark", "sparkle", "Start agent here", () => {
           open();
-          openOverlay({ mod: "ranch-launch", kind: "dialog", width: 520, height: 256 });
+          openOverlay({ mod: "ranch-launch", kind: "dialog", width: 560, height: 380 });
         })))
       .child(div().flex_none().size(16));
     const sub = h_flex().flex_none().h(16).pl(32).pr(8).items_center()
@@ -1237,6 +1242,18 @@ export default class RanchSidebar extends View {
       if (stat.del > 0) right.push(div().flex_none().text_size(10.5).text_color(t.ansi1).child(`\u2212${stat.del}`));
     }
     if (rows.pr && entry.pr) right.push(this.prBadge(`pr-wt-${foldKey}`, entry.pr));
+    // Its PR merged: offer to remove the worktree (Herdr's Remove worktree dialog asks first).
+    if (co?.linked && entry.pr?.state === "merged") {
+      right.push(div().id(`cleanup-${foldKey}`).flex_none().size(16).rounded(4).flex().items_center().justify_center()
+        .text_color(t.ansi5).hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .tooltip("PR merged: clean up this worktree")
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          openOverlay({ mod: "worktree", kind: "dialog", props: { space: entry.space, action: "remove" } });
+        })
+        .child(svg(ICON("trash")).size(10)));
+    }
     if (rows.pr && entry.recorded?.length) right.push(
       h_flex().flex_none().gap(3).children(this.recordedBadges(`rec-wt-${foldKey}`, entry.recorded)));
     const head = h_flex().id(`worktree-head-${foldKey}`).flex_none().h(22).pl(10).pr(8).gap(8).items_center()
@@ -1372,9 +1389,9 @@ export default class RanchSidebar extends View {
     const active = c.active && !settled;
     const hovered = this.hovered === c.tabId;
     const plain = !c.primaryAgent && !c.agentIcon?.agent;
-    // Task progress from the primary agent's store (the namer's tick keeps it
+    // Task progress from the primary agent's store (the activity feed's tick keeps it
     // fresh). No tooltip: a long name scrolls on hover instead (lib/marquee.js).
-    const tasks = c.primaryAgent ? (this.namer.cachedStore(c.primaryAgent)?.tasks ?? []) : [];
+    const tasks = c.primaryAgent ? (this.feed.cachedStore(c.primaryAgent)?.tasks ?? []) : [];
     const prog = tasks.length ? progress(tasks) : null;
     const branch = this.branchOf(c);
     // Grouped under a checkout whose facts moved to the header above: the
@@ -1542,7 +1559,7 @@ export default class RanchSidebar extends View {
       list.child(div().id(id("empty")).px(8).py(8).text_size(11.5).text_color(t.dim).child("No open sessions"));
     }
     for (const c of sp.cards) {
-      const tasks = c.primaryAgent ? (this.namer.cachedStore(c.primaryAgent)?.tasks ?? []) : [];
+      const tasks = c.primaryAgent ? (this.feed.cachedStore(c.primaryAgent)?.tasks ?? []) : [];
       const prog = tasks.length ? progress(tasks) : null;
       const dur = this.settings.card.time && c.since !== null && c.since !== undefined ? formatDuration(c.since) : "";
       const sub = [c.status ? STATUS_LABEL[c.status] ?? c.status : null, dur].filter(Boolean).join(" · ");
