@@ -1,26 +1,24 @@
 // Ranch Inbox (right panel, ⌘⌥5 / Ctrl+Alt+5): every agent that wants
 // something from you, in one list.
-//  - Needs you: blocked agents, longest waiting first. Reply answers in place.
+//  - Needs you: blocked agents, longest waiting first. Click to jump to the agent.
 //  - To review: agents that finished. Open one to see its tasks, the files it
-//    changed and its last lines; then Changes, Ask a reviewer, or Dismiss.
+//    changed and its last lines; then Open Changes or Dismiss.
 //  - Quiet: working agents with nothing reported for a while (settings).
 //  - Recent: sessions whose terminal ended, with Resume where the agent can.
 // It reads the digest the sidebar's activity feed publishes (lib/inbox.js).
-// Nothing is sent to an agent or started without a click.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import {
-  theme, shared, setShared, run, exec, hc, spaces, layout, openOverlay, nextCommand, settings,
+  theme, shared, setShared, run, exec, hc, spaces, layout, nextCommand, settings,
   window as appWindow,
 } from "herdr";
 import {
   DIGEST_KEY, RECENT_KEY, DISMISSED_KEY, inboxLists, digestName, pruneDismissed, resumeArgv,
 } from "./lib/inbox.js";
-import { replyOverlay, goToAgentCommands, readArgs, readText, screenLines, startReviewer } from "./lib/agent-io.js";
+import { goToAgentCommands, readArgs, readText, screenLines } from "./lib/agent-io.js";
 import { parseNumstat, numstatTotals } from "./lib/git.js";
 import { formatDuration, relativeTime } from "./lib/format.js";
 import { SETTINGS_KEY, resolveSettings } from "./lib/settings.js";
-import { KNOWN_KEY } from "./lib/known-agents.js";
 import { blockShown, PanelVisibility, windowShown } from "./lib/panels.js";
 import { EdgeGrip } from "./lib/edge-grip.js";
 
@@ -33,7 +31,6 @@ export default class RanchInbox extends View {
     this.handle = cx.focus_handle();
     this.open = new Set(); // expanded review rows (addresses)
     this.details = new Map(); // address -> { at, files, totals, untracked, lines, error }
-    this.notes = new Map(); // address -> one-line result of the last action
     this.busy = new Set();
     this.vis = new PanelVisibility(() => windowShown(appWindow()) && blockShown(layout(), { id: "inbox", mod: "ranch-inbox" }));
     // Relative times ("3m") move on; redraw only while shown.
@@ -98,22 +95,6 @@ export default class RanchInbox extends View {
       }
       this.details.set(d.address, out);
       this.busy.delete(`detail-${d.address}`);
-      cx.notify();
-    });
-  }
-
-  review(d, cx) {
-    const key = `review-${d.address}`;
-    if (this.busy.has(key)) return;
-    this.busy.add(key);
-    this.notes.set(d.address, "Starting a reviewer…");
-    cx.notify();
-    cx.spawn(async (cx) => {
-      const r = await startReviewer({ exec, hc, known: shared(KNOWN_KEY), agent: d });
-      this.notes.set(d.address, r.ok
-        ? `${r.reviewer} is reviewing${r.terminal ? ` (${r.terminal})` : ""}; its report goes to this agent.`
-        : r.error);
-      this.busy.delete(key);
       cx.notify();
     });
   }
@@ -197,9 +178,8 @@ export default class RanchInbox extends View {
     const waited = d.since ? formatDuration(now - d.since) : "";
     return this.agentRow(`needs-${d.address}`, d, {
       meta: [this.where(d), waited && `waiting ${waited}`].filter(Boolean).join(" · "),
-      onClick: () => openOverlay(replyOverlay(d.address)),
+      onClick: () => this.goTo(d),
       actions: [
-        this.iconBtn(`needs-reply-${d.address}`, "reply", "Reply", () => openOverlay(replyOverlay(d.address))),
         this.iconBtn(`needs-go-${d.address}`, "arrow-right", "Go to the agent", () => this.goTo(d)),
       ],
     });
@@ -224,7 +204,6 @@ export default class RanchInbox extends View {
     const font = settings()?.font_family ?? null;
     const files = det?.files ?? [];
     const sum = det?.totals;
-    const note = this.notes.get(d.address);
     return v_flex().id(`review-wrap-${d.address}`).flex_none()
       .child(row)
       .child(v_flex().id(`review-detail-${d.address}`).flex_none().ml(25).mr(6).mb(6).gap(6).text_size(11.5)
@@ -245,17 +224,14 @@ export default class RanchInbox extends View {
           .children(det.lines.map((l, i) => div().id(`review-l-${d.address}-${i}`).truncate().text_color(t.muted).child(l || " ")))))
         .child(h_flex().gap(6).flex_wrap()
           .child(this.textBtn(`review-changes-${d.address}`, "Open Changes", () => this.openChanges(d), { primary: true }))
-          .child(this.textBtn(`review-ask-${d.address}`, "Ask a reviewer", (cx) => this.review(d, cx), { disabled: this.busy.has(`review-${d.address}`) }))
-          .child(this.textBtn(`review-refresh-${d.address}`, "Refresh", (cx) => this.loadDetail(d, cx, true))))
-        .when(Boolean(note), (e) => e.child(div().text_color(t.dim).child(note))));
+          .child(this.textBtn(`review-refresh-${d.address}`, "Refresh", (cx) => this.loadDetail(d, cx, true)))));
   }
 
   quietRow(d) {
     return this.agentRow(`quiet-${d.address}`, d, {
       meta: [this.where(d), `quiet ${formatDuration(d.quiet)}`, d.current].filter(Boolean).join(" · "),
-      onClick: () => openOverlay(replyOverlay(d.address)),
+      onClick: () => this.goTo(d),
       actions: [
-        this.iconBtn(`quiet-look-${d.address}`, "reply", "Look at its screen", () => openOverlay(replyOverlay(d.address))),
         this.iconBtn(`quiet-go-${d.address}`, "arrow-right", "Go to the agent", () => this.goTo(d)),
       ],
     });

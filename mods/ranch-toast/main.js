@@ -1,12 +1,11 @@
 // Ranch notifications (the layout root's "toast": "ranch-toast"): Herdr's own
 // notifications and every notify(), drawn in Ranch's style. An agent's toast
 // shows its icon, its session and current task, how many others wait, and
-// Go to / Reply. Hovering keeps it open; it closes itself after its timeout.
+// Go to. Hovering keeps it open; it closes itself after its timeout.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, theme, run, shared, agents, openOverlay } from "herdr";
+import { props, closeOverlay, theme, run, shared, agents } from "herdr";
 import { DIGEST_KEY, digestName } from "./lib/inbox.js";
-import { replyOverlay } from "./lib/agent-io.js";
 import { toastTerminal, toastTimeout, toastContext } from "./lib/toast.js";
 
 const ICON = (n) => `mods/ranch-toast/${n}.svg`;
@@ -73,12 +72,8 @@ export default class RanchToast extends View {
         .child(div().truncate().text_size(12.5).font_semibold().child(title))
         .when(Boolean(p.body), (e) => e.child(div().text_size(11.5).text_color(t.muted).truncate().child(p.body)))
         .when(Boolean(context), (e) => e.child(div().truncate().text_size(11).text_color(t.dim).child(context)))
-        .when(Boolean(p.action?.name) || blocked, (e) => e.child(h_flex().pt(4).gap(6)
-          .when(blocked && Boolean(this.terminal), (x) => x.child(btn("toast-reply", "Reply", () => {
-            openOverlay(replyOverlay(this.terminal));
-            this.close();
-          }, true)))
-          .when(Boolean(p.action?.name), (x) => x.child(btn("toast-go", "Go to", () => this.go()))))))
+        .when(Boolean(p.action?.name), (e) => e.child(h_flex().pt(4).gap(6)
+          .child(btn("toast-go", "Go to", () => this.go())))))
       .child(div().id("toast-close").flex_none().size(18).rounded(4).flex().items_center().justify_center()
         .text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_mouse_down("left", stop)

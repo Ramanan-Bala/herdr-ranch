@@ -18,7 +18,6 @@ import {
   shared,
   setShared,
   layout,
-  hc,
   openOverlay,
   window as appWindow,
 } from "herdr";
@@ -88,8 +87,6 @@ import {
 import { homeCache } from "./lib/home.js";
 import { EdgeGrip } from "./lib/edge-grip.js";
 import { blockShown, PanelVisibility, windowShown } from "./lib/panels.js";
-import { replyOverlay, startReviewer, ciBrief, runIdFromUrl } from "./lib/agent-io.js";
-import { KNOWN_KEY } from "./lib/known-agents.js";
 
 const MAX_FILES = 20;
 
@@ -146,8 +143,6 @@ export default class RanchSession extends View {
     this.commitsOpen = localStorage.getItem("commitsOpen") === "1";
     this.filesOpen = false;
     this.ciOpen = null; // null: follow the default (open when checks failed)
-    this.actionNote = null; // { key: agent address, text } after an agent action
-    this.actionBusy = new Set();
     this.tasksOpen = new Map(); // agent address -> collapsed?
     this.settingUp = false;
     this.setupResult = null; // string output, "missing", or null
@@ -971,7 +966,6 @@ export default class RanchSession extends View {
       }
       return root;
     }
-    root.child(this.actionsRow(t, s));
     // Tasks first (R-SD-1): the main agent's card, then each sub-agent's.
     if (set.session.tasks) {
       root.child(this.tasksCard(t, s, null));
@@ -1518,10 +1512,6 @@ export default class RanchSession extends View {
                 )
                 .child(this.ciGlyph(t, c.state))
                 .child(div().flex_1().min_w(0).truncate().text_size(11.5).font_medium().child(c.name))
-                // A failed GitHub Actions check: brief the agent (previewed first).
-                .when(c.state === "fail" && Boolean(s.chosen) && Boolean(runIdFromUrl(c.url)), (el) =>
-                  el.child(this.smallDim(t, `ci-send-${i}`, this.actionBusy.has(`ci-${c.url}`) ? "Fetching…" : "Send to agent",
-                    (cx) => { cx.stop_propagation(); this.sendCiFailure(s, c, pr, cx); })))
                 .when(Boolean(c.workflow), (el) =>
                   el.child(
                     div()
@@ -1636,72 +1626,6 @@ export default class RanchSession extends View {
       return div().flex_none().text_size(10.5).text_color(t.dim).child("\u2013");
     }
     return svg("mods/ranch-session/check.svg").size(11).flex_none().text_color(t.done);
-  }
-
-  // ---- agent actions -----------------------------------------------------
-
-  /** Reply, Ask a reviewer and Undo last turn for the chosen agent. */
-  actionsRow(t, s) {
-    const addr = s.chosen.address;
-    const note = this.actionNote?.key === addr ? this.actionNote.text : null;
-    const btn = (id, label, act, disabled = false) => div().id(id).flex_none().h(22).px(8).flex().items_center().rounded(5)
-      .text_size(11.5).border_1().border_color(t.border).text_color(t.foreground)
-      .when(disabled, (e) => e.opacity(0.45))
-      .when(!disabled, (e) => e.cursor_pointer().hover((h) => h.bg(t.hover)).on_click((_e, cx) => act(cx)))
-      .child(label);
-    return v_flex().id("agent-actions").flex_none().border_b(1).border_color(t.border).px(12).py(8).gap(6)
-      .child(h_flex().gap(6).flex_wrap()
-        .child(btn("act-reply", "Reply", () => openOverlay(replyOverlay(addr))))
-        .child(btn("act-review", this.actionBusy.has(`review-${addr}`) ? "Starting…" : "Ask a reviewer",
-          (cx) => this.askReviewer(s, cx), !s.cwd || this.actionBusy.has(`review-${addr}`)))
-        .child(btn("act-undo", "Undo last turn…", () => openOverlay({
-          mod: "ranch-undo", kind: "dialog", width: 560, height: 480,
-          props: { terminal: addr, cwd: s.cwd, machine: s.machine },
-        }), !s.cwd))
-        .child(btn("act-port", "Preview port…", () => openOverlay({
-          mod: "ranch-port", kind: "dialog", width: 460, height: 380, props: { machine: s.machine },
-        }))))
-      .when(Boolean(note), (e) => e.child(div().text_size(11).text_color(t.dim).child(note)));
-  }
-
-  askReviewer(s, cx) {
-    const addr = s.chosen.address;
-    const key = `review-${addr}`;
-    if (this.actionBusy.has(key)) return;
-    this.actionBusy.add(key);
-    cx.notify();
-    const agent = { address: addr, app: s.chosen.app ?? null, cwd: s.cwd, machine: s.machine, branch: this.ctx.branch() };
-    cx.spawn(async (cx) => {
-      const r = await startReviewer({ exec, hc, known: shared(KNOWN_KEY), agent });
-      this.actionNote = { key: addr, text: r.ok ? `${r.reviewer} is reviewing; its report will come back to this agent.` : r.error };
-      this.actionBusy.delete(key);
-      cx.notify();
-    });
-  }
-
-  /** Fetches the failed check's log (gh run view --log-failed) and opens Reply with a brief to preview. */
-  sendCiFailure(s, check, pr, cx) {
-    const key = `ci-${check.url}`;
-    if (this.actionBusy.has(key)) return;
-    this.actionBusy.add(key);
-    cx.notify();
-    const addr = s.chosen.address;
-    const runId = runIdFromUrl(check.url);
-    cx.spawn(async (cx) => {
-      let log = "";
-      try {
-        const gh = (cmd, args) => exec(cmd, args, { cwd: s.cwd ?? undefined, on: s.machine, timeout: 60000 });
-        const r = await ghLimit.run(() => runGh(gh, ["run", "view", runId, "--log-failed"]));
-        if (r.code === 0) log = r.stdout;
-        else this.actionNote = { key: addr, text: (r.stderr || "Couldn't fetch the failed log; the brief links the check.").split("\n")[0] };
-      } catch {}
-      // gh prefixes each line with "job\tstep\t": keep the message part.
-      const lines = String(log).split("\n").map((l) => l.split("\t").slice(2).join("\t") || l);
-      const text = ciBrief({ name: check.name, url: check.url, log: lines.join("\n"), branch: this.ctx.branch() ?? pr?.base ?? null });
-      openOverlay(replyOverlay(addr, { text }));
-      this.actionBusy.delete(key);
-      cx.notify();
-    });
   }
 
   // ---- sub-agents card ---------------------------------------------------

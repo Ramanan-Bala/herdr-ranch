@@ -1,13 +1,12 @@
 // Ranch pane header: one copy per pane of a split tab (the layout's
 // main.content.pane.header). Shows the pane's agent and what it's on: status,
 // program, session title or pane name, current task, task progress and
-// branch, with Reply for a blocked agent and zoom on the right.
+// branch, with zoom on the right.
 // Settings › Look › "Pane headers": on hover (drawn over the terminal) or always.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { props, panes, shared, theme, run, openOverlay } from "herdr";
+import { props, panes, shared, theme, run } from "herdr";
 import { DIGEST_KEY, digestName } from "./lib/inbox.js";
-import { replyOverlay } from "./lib/agent-io.js";
 
 const ICON = (n) => `mods/ranch-pane/${n}.svg`;
 
@@ -47,7 +46,7 @@ export default class RanchPane extends View {
       .on_click(() => { if (p.pane) run("pane.focus", { pane: p.pane }); })
       .when(Boolean(glyph), (e) => e.child(glyph))
       .when(Boolean(logo), (e) => e.child(logo))
-      .child(div().flex_shrink().min_w(0).truncate().text_color(focused ? t.foreground : t.muted)
+      .child(div().flex_shrink(1).min_w(0).truncate().text_color(focused ? t.foreground : t.muted)
         .when(focused, (e) => e.font_semibold()).child(name))
       .when(Boolean(d?.current), (e) => e.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`· ${d.current}`)))
       .when(!d?.current, (e) => e.child(div().flex_1()))
@@ -55,7 +54,6 @@ export default class RanchPane extends View {
       .when(Boolean(branch), (e) => e
         .child(svg(ICON("git-branch")).size(10).flex_none().text_color(t.dim))
         .child(div().flex_none().max_w(140).truncate().text_color(t.dim).child(branch)))
-      .when(status === "blocked" && Boolean(terminal), (e) => e.child(btn("pane-reply", "reply", "Reply", () => openOverlay(replyOverlay(terminal)))))
       .when(this.hovered && Boolean(p.pane), (e) => e
         .child(btn("pane-zoom", "maximize", pane?.zoomed ? "Unzoom" : "Zoom", () => run("pane.zoom", { pane: p.pane }))));
   }

@@ -1,13 +1,13 @@
 // Ranch agent board (layouts/ranch-board.json): every agent as a card in
 // Needs you / Working / Done / Idle, from the digest the sidebar's activity
 // feed publishes. A click shows the agent in the tab block beside the board;
-// Needs-you cards answer with Reply, Done cards open the Inbox to review.
+// Done cards open the Inbox to review.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, shared, run, openOverlay, agents } from "herdr";
+import { theme, shared, run, agents } from "herdr";
 import { DIGEST_KEY, digestName } from "./lib/inbox.js";
 import { COLUMNS, boardColumns } from "./lib/board.js";
-import { replyOverlay, goToAgentCommands } from "./lib/agent-io.js";
+import { goToAgentCommands } from "./lib/agent-io.js";
 import { formatDuration } from "./lib/format.js";
 
 /** Progress as at most 20 segments: true for the done share. */
@@ -50,7 +50,6 @@ export default class RanchBoard extends View {
         .child(h_flex().flex_1().gap(2).children(segments(d.done, d.total).map((on, i) =>
           div().id(`seg-${d.address}-${i}`).flex_1().h(4).rounded(2).bg(on ? (d.done === d.total ? t.done : t.working) : t.raised))))
         .child(div().flex_none().text_size(10.5).text_color(t.dim).child(`${d.done}/${d.total}`))))
-      .when(d.status === "blocked", (e) => e.child(h_flex().gap(4).child(btn(`bc-reply-${d.address}`, "Reply", () => openOverlay(replyOverlay(d.address))))))
       .when(d.status === "done", (e) => e.child(h_flex().gap(4).child(btn(`bc-review-${d.address}`, "Review", () => {
         this.goTo(d);
         run("layout.select", { stack: "panel-body", child: "inbox" });

@@ -55,19 +55,14 @@ It works with **Claude Code, Codex, OpenCode, Pi and Antigravity**, on this comp
 
 ### Working with agents
 
-Ranch never types into an agent, deletes anything or messages your phone unless you click or turn the setting on.
+Ranch never deletes anything or messages your phone unless you click or turn the setting on.
 
-- **Reply without switching.** A blocked card, pane header, toast or board card has **Reply**: a dialog shows the bottom of the agent's screen, its numbered choices as buttons (or y/n), Enter / Esc, and a text box. Text is sent with `hc send` (`--force` when the agent is showing a dialog).
-- **Inbox** (`⌘⌥5`). One panel for everything waiting on you: **Needs you** (blocked, longest waiting first), **To review** (finished agents, with their prompt, diff stats and last screen lines; Open Changes, Ask a reviewer, Dismiss), **Quiet** (working agents that haven't reported anything for N minutes; Settings › Inbox), and **Recent** sessions you can resume (`claude --resume`, `codex resume`, `opencode --session`) in the same folder. The top-bar Inbox button counts what needs you and what's to review.
-- **Pane headers.** Each terminal pane gets a slim header with the agent's status, current task, progress, branch, Reply when blocked and zoom. Settings › Look › Pane header: on hover (default) or always. *(0.1.19)*
-- **Ranch-styled notifications.** Herdr's toasts use Ranch's look and offer Reply and Go to. A blocked agent's toast stays 12 seconds and while you hover it. *(0.1.19)*
-- **Ask a reviewer.** From the Session panel or the Inbox, start a read-only Claude Code or Codex reviewer (a different agent than the author when both are installed) as a helper of the agent (`hc run --bg --parent`): its findings come back into the agent's input when it's done.
-- **CI failure to the agent.** A failed check in the PR card has **Send to agent**: Ranch fetches the failed log (`gh run view --log-failed`) and opens a brief you can edit before sending.
-- **Undo last turn.** At each prompt you send, the bridge snapshots the worktree (tracked and untracked files) under `refs/ranch/checkpoints/<terminal>/`, without touching the index, HEAD or branches; the newest 20 are kept and plain pushes don't send them. **Undo last turn…** in the Session panel lists the files a checkpoint would restore, unstage or delete, and changes nothing until you click Undo. `RANCH_CHECKPOINTS=0` turns snapshots off.
+- **Inbox** (`⌘⌥5`). One panel for everything waiting on you: **Needs you** (blocked, longest waiting first), **To review** (finished agents, with their prompt, diff stats and last screen lines; Open Changes, Dismiss), **Quiet** (working agents that haven't reported anything for N minutes; Settings › Inbox), and **Recent** sessions you can resume (`claude --resume`, `codex resume`, `opencode --session`) in the same folder. The top-bar Inbox button counts what needs you and what's to review.
+- **Pane headers.** Each terminal pane gets a slim header with the agent's status, current task, progress, branch and zoom. Settings › Look › Pane header: on hover (default) or always. *(0.1.19)*
+- **Ranch-styled notifications.** Herdr's toasts use Ranch's look and offer Go to. A blocked agent's toast stays 12 seconds and while you hover it. *(0.1.19)*
 - **Start agent extras.** Run the same prompt on up to three agents in their own worktrees and compare them side by side (**Compare agents** window: diff stats, commits, files, open or remove each); start in the background; fill the prompt and branch from a GitHub issue (`gh issue list`); attach files; and a warning, with a one-click switch, when the chosen agent's usage window is above 85%.
 - **Merged-PR cleanup.** A worktree whose PR has merged shows a remove button on its sidebar card and in the PR card. It opens Herdr's worktree dialog, which asks before removing anything.
 - **Phone ping** (off by default). When an agent has been blocked for a while (30 s / 1 min / 5 min) and the window is hidden, Ranch posts to an [ntfy](https://ntfy.sh) topic you choose (Settings › Phone ping). Details (agent name and task) are off unless you turn them on.
-- **Port preview.** **Preview a port…** (palette or Session panel) lists the ports listening on an agent's machine and opens one in your browser. For a remote machine it starts an `ssh -L` tunnel first, as a background terminal you can end like any other.
 - **Agent rules.** **Agent rules…** opens a tab that edits the instructions your agents read (repo `CLAUDE.md` / `AGENTS.md`, local and user files) with Ranch's own block shown read-only. Local files only; saving checks the file hasn't changed underneath.
 - **Agent board** (`⌘⌥B`). A second layout, `ranch-board`, with your agents as cards in Needs you / Working / Quiet / Done / Idle columns above the terminal. `⌘⌥B` switches back.
 
@@ -116,7 +111,7 @@ Dragging the panel's divider highlights it in `accent`.
 | Status bar, left | `usage` | `ranch-usage` | 28px row |
 | Status bar, right | `status` | `ranch-chrome` (`{status: true}`) | 28px row |
 
-Dialogs (`ranch-launch`, `ranch-newspace`, `ranch-reply`, `ranch-undo`, `ranch-port`) don't have a layout block. They open as popups. `ranch-compare` opens as a window and `ranch-rules` as a tab.
+Dialogs (`ranch-launch`, `ranch-newspace`) don't have a layout block. They open as popups. `ranch-compare` opens as a window and `ranch-rules` as a tab.
 
 ## Mods
 
@@ -135,12 +130,9 @@ Every mod lives in `mods/ranch-*/` and is `place: "none"`. Ranch places them onl
 | [`ranch-newspace`](mods/ranch-newspace) | **New space** dialog: machine, folder (with a remote-aware folder browser), worktree and branch. |
 | [`ranch-usage`](mods/ranch-usage) | Usage meter for agent rate limits, with a hover panel and display preferences. Adapted from Orca's usage-limits mod. |
 | [`ranch-inbox`](mods/ranch-inbox) | **Inbox** panel (`⌘⌥5`): needs you, to review, quiet agents, recent sessions to resume. |
-| [`ranch-reply`](mods/ranch-reply) | **Reply** dialog: the agent's screen, its choices as buttons, and a text box. Also previews briefs (CI failures) before they are sent. |
-| [`ranch-pane`](mods/ranch-pane) | Pane header: status, current task, progress, branch, Reply, zoom. |
-| [`ranch-toast`](mods/ranch-toast) | Notification toast in Ranch's style, with Reply and Go to. |
-| [`ranch-undo`](mods/ranch-undo) | **Undo last turn** dialog: pick a checkpoint, see what changes, then undo. |
+| [`ranch-pane`](mods/ranch-pane) | Pane header: status, current task, progress, branch, zoom. |
+| [`ranch-toast`](mods/ranch-toast) | Notification toast in Ranch's style, with Go to. |
 | [`ranch-compare`](mods/ranch-compare) | **Compare agents** window for a several-agents start. |
-| [`ranch-port`](mods/ranch-port) | **Preview a port** dialog, with ssh tunnels for remote machines. |
 | [`ranch-rules`](mods/ranch-rules) | **Agent rules** editor tab. |
 | [`ranch-board`](mods/ranch-board) | Agent board for the `ranch-board` layout. |
 
@@ -159,7 +151,7 @@ From [`keys.json`](keys.json) (layouts `ranch` and `ranch-board`). Use `Ctrl+Alt
 | `⌘⌥N` | Open the Start-agent dialog |
 | `⌘⌥B` | Switch between the Ranch and Agent board layouts |
 
-The same actions, plus **New space…**, **Preview a port…**, **Agent rules…** and **Compare agents**, are in the command palette under "Ranch" (`mods/ranch-topbar/mod.json` `palette`).
+The same actions, plus **New space…**, **Agent rules…** and **Compare agents**, are in the command palette under "Ranch" (`mods/ranch-topbar/mod.json` `palette`).
 
 With the sidebar focused: `j`/`k` or arrows to move, `Enter` to select, `→` to switch to the pane, `x` to settle or unsettle, `p` to peek the agent, `c` to copy the branch.
 
@@ -203,8 +195,6 @@ node bin/ranch-tasks install --yes    # no prompt
 ~/.herdr/ranch/bin/ranch-tasks uninstall
 ~/.herdr/ranch/bin/ranch-tasks gc     # remove stores for terminals that no longer exist
 ```
-
-The Claude Code, Codex and Pi prompt hooks also start `ranch-tasks checkpoint` in the background, which keeps the turn snapshots used by **Undo last turn** (see Features). Set `RANCH_CHECKPOINTS=0` in the agent's environment to turn them off.
 
 `install` copies itself to `~/.herdr/ranch/bin/`. The launcher finds Node on its own, so it works with nvm, volta or Homebrew. It then wires up each agent it finds:
 
@@ -257,7 +247,7 @@ Things to know when writing mods (more under "Watch out" in [`RECIPE.md`](RECIPE
 
 ```
 layouts/          ranch and ranch-board layouts + .svg previews
-mods/ranch-*/     the nineteen Ranch mods (each with a synced lib/ copy)
+mods/ranch-*/     the sixteen Ranch mods (each with a synced lib/ copy)
 lib/              shared source for mods (git, tasks, settings, sysstats, links, …)
 adapters/         ranch-tasks: CLI, installer, per-agent hooks/plugins, updater
 bin/ranch-tasks   task-reporting entry point
@@ -271,7 +261,7 @@ requirements.md   design spec
 
 ## Privacy
 
-Ranch runs `git`, `gh`, `sh` and `hc`. It reads `~/.herdr/ranch/tasks/`. It goes on the network only through `gh`, through `git` to this repository for updates, through each agent's own CLI for usage limits, through `ssh` for port tunnels you start, and, if you turn on Phone ping, to the ntfy server and topic you set (only "an agent needs you" unless you turn on details). It reads no tokens and sends no telemetry.
+Ranch runs `git`, `gh`, `sh` and `hc`. It reads `~/.herdr/ranch/tasks/`. It goes on the network only through `gh`, through `git` to this repository for updates, through each agent's own CLI for usage limits, and, if you turn on Phone ping, to the ntfy server and topic you set (only "an agent needs you" unless you turn on details). It reads no tokens and sends no telemetry.
 
 ## Credits and licences
 

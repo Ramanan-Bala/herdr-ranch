@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   digestEntry, digestName, quietFor, inboxLists, pruneDismissed, endedSessions, pushRecent, resumeArgv, inboxCounts,
 } from "../lib/inbox.js";
-import { pickReviewer, baseFromOriginHead, goToAgentCommands, startReviewer, replyOverlay, reviewPrompt } from "../lib/agent-io.js";
+import { goToAgentCommands } from "../lib/agent-io.js";
 
 const NOW = 1_800_000_000_000;
 const agent = (o = {}) => ({ address: "t1", pane: "p1", space: "s1", space_name: "app", tab: "tb1", tab_name: "1", status: "working", since: NOW - 60000, app: "claude-code", program: { name: "Claude Code" }, ...o });
@@ -80,36 +80,6 @@ test("resumeArgv: per agent, with a sane session id", () => {
   assert.equal(resumeArgv("claude-code", null), null);
 });
 
-test("pickReviewer prefers a second opinion; baseFromOriginHead; goToAgentCommands; replyOverlay", () => {
-  const known = [
-    { key: "claude", name: "Claude Code", run: ["claude"], installed: true },
-    { key: "codex", name: "Codex", run: ["codex"], installed: true },
-    { key: "opencode", run: ["opencode"], installed: true },
-  ];
-  assert.equal(pickReviewer(known, "claude-code").key, "codex");
-  assert.equal(pickReviewer(known, "codex").key, "claude");
-  assert.equal(pickReviewer([known[0]], "claude-code").key, "claude");
-  assert.equal(pickReviewer([{ ...known[1], installed: false }], "x"), null);
-  assert.equal(baseFromOriginHead("refs/remotes/origin/main\n"), "origin/main");
-  assert.equal(baseFromOriginHead(""), null);
+test("goToAgentCommands: space, tab, then the pane", () => {
   assert.deepEqual(goToAgentCommands({ address: "t1", space: "s1", tab: "tb1" }).map((c) => c[0]), ["space.select", "tab.select", "pane.focus"]);
-  assert.equal(replyOverlay("t1").props.terminal, "t1");
-  assert.equal(replyOverlay("t1", { text: "brief" }).props.text, "brief");
-  assert.match(reviewPrompt({ branch: "feat", base: null }), /uncommitted changes \(git diff HEAD\)/);
-});
-
-test("startReviewer: a helper with the agent as parent, in its folder", async () => {
-  const calls = [];
-  const exec = async (cmd, args, opts) => { calls.push(["exec", cmd, args, opts]); return { code: 0, stdout: "refs/remotes/origin/main\n", stderr: "" }; };
-  const hc = async (args) => { calls.push(["hc", args]); return { code: 0, stdout: "started t9\n", stderr: "" }; };
-  const known = [{ key: "codex", name: "Codex", run: ["codex"], installed: true }];
-  const r = await startReviewer({ exec, hc, known, agent: { address: "box/t4", app: "claude-code", cwd: "/w", machine: "box", branch: "feat" } });
-  assert.deepEqual(r, { ok: true, reviewer: "Codex", terminal: "t9" });
-  const args = calls.find((c) => c[0] === "hc")[1];
-  assert.deepEqual(args.slice(0, 8), ["run", "--bg", "--parent", "box/t4", "--cwd", "/w", "--on", "box"]);
-  assert.ok(args.includes("ranch.helper=1"));
-  assert.equal(args[args.length - 2], "codex");
-  assert.match(args[args.length - 1], /origin\/main\.\.\.feat/);
-  const none = await startReviewer({ exec, hc, known: [], agent: { address: "t1", cwd: "/w" } });
-  assert.equal(none.ok, false);
 });

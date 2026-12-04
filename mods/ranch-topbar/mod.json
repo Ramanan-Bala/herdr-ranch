@@ -10,7 +10,6 @@
     { "title": "Toggle Changes", "command": "ranch-topbar.panel-changes", "group": "Ranch", "words": "panel diff git stage commit" },
     { "title": "Toggle Inbox", "command": "ranch-topbar.panel-inbox", "group": "Ranch", "words": "panel blocked done review quiet recent sessions resume" },
     { "title": "Ranch settings", "command": "ranch-topbar.panel-settings", "group": "Ranch", "words": "panel preferences options" },
-    { "title": "Preview a port…", "command": "ranch-topbar.ports", "group": "Ranch", "words": "browser localhost server tunnel ssh dev" },
     { "title": "Agent rules…", "command": "ranch-topbar.rules", "group": "Ranch", "words": "AGENTS.md CLAUDE.md instructions edit" },
     { "title": "Compare agents", "command": "ranch-topbar.compare", "group": "Ranch", "words": "best of several worktrees diff" },
     { "title": "Agent board / Ranch layout", "command": "ranch-topbar.board", "group": "Ranch", "words": "kanban columns layout switch needs working done idle" }
